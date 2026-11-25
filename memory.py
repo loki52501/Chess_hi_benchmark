@@ -38,6 +38,12 @@ def chain(classes, name):   # [name, parent, ..., "Concept"]; raises on unknown 
         name = classes[name].get("parent")
     return found
 
+def safe_chain(classes, name):   # chain() for checks that must report problems, not raise ([] if broken)
+    try:
+        return chain(classes, name)
+    except KnowledgeError:
+        return []
+
 def text(value):   # all the text of a field (str, list or dict) joined, for the square check
     if isinstance(value, dict):
         return " ".join(text(v) for v in value.values())
@@ -88,7 +94,7 @@ def problems(memory):
             elif SQUARE.search(text(e[field])):
                 found.append(f"{where}: {field} names exact squares ({', '.join(sorted(set(SQUARE.findall(text(e[field])))))}); "
                              "describe the pattern, squares belong in examples")
-        if e.get("class") in classes and "Pattern" in chain(classes, e["class"]):
+        if e.get("class") in classes and "Pattern" in safe_chain(classes, e["class"]):
             how = e.get("how_to_use")
             if not isinstance(how, dict) or not how.get("exploit") or not how.get("defend"):
                 found.append(f"{where}: a pattern's how_to_use needs both exploit and defend")
@@ -105,7 +111,7 @@ def problems(memory):
     for name, cls in classes.items():   # class size limits (e.g. at most 8 invariants)
         limit = cls.get("max")
         if limit is not None:
-            count = sum(1 for e in entries(memory) if e.get("class") in classes and name in chain(classes, e["class"]))
+            count = sum(1 for e in entries(memory) if e.get("class") in classes and name in safe_chain(classes, e["class"]))
             if count > limit:
                 found.append(f"class {name} has {count} entries (max {limit})")
     for dim in IMBALANCES:

@@ -50,6 +50,10 @@ def score(leaf, sig, policy):
     vector = similarity(index.get("imbalance_profile"), sig["imbalance_hints"]) if "vector" in policy["technique"] else 0.0
     s = (w["tags"] * len(matched) + w["vector"] * vector + w["priority"] * policy["priority_values"].get(leaf["priority"], 0)
          + w["confidence"] * stats["confidence"] + w["novelty"] / (1 + stats["retrieved"]))
+    if "archetype" in policy["technique"]:   # entries that mattered in this kind of position before (benchmark.py)
+        import benchmark
+        seen = (policy.get("archetypes") or {}).get(benchmark.archetype(sig), {}).get(leaf["id"], 0)
+        s += w.get("archetype", 0) * min(1.0, seen / 3)
     return round(s, 3), matched
 
 def group(leaf, order):   # the first name in the phase's order that appears in the entry's class chain

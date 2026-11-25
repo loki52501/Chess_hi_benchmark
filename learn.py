@@ -4,7 +4,7 @@ updates only the layer of knowledge that failed. Code checks every change agains
 import copy, json, os, re
 import chess, chess.pgn
 import yaml
-import match, memory, review
+import benchmark, match, memory, review
 
 MAX_CHANGES = 6              # content changes per game (reword, add, add_example, add_class)
 MAX_MY_ITEMS = 8             # Claude's own mistakes sent, worst first
@@ -222,6 +222,7 @@ def apply_changes(mem, answer, found, i):
                     problems.append(f"add: unknown class {entry['class']!r}")
                     continue
                 new[section_for(new, entry["class"], entry.get("phase") or [])].append(entry)
+                c["new_id"] = entry["id"]   # so the benchmark can label the item with the entry it produced
                 lines.append(f"added {entry['id']} ({entry['class']}) {why}: {entry.get('name', '')}"
                              + (f" - new class {c['name']} under {c['parent']}" if op == "add_class" else ""))
             elif op != "stats_only":
@@ -241,6 +242,22 @@ def parse_answer(reply):
     except yaml.YAMLError as e:
         return None, f"the YAML does not parse: {e}"
     return (data, None) if isinstance(data, dict) else (None, "the block must be a YAML mapping")
+
+def labelled(answer, found, color, i):
+    """Benchmark examples: each item's position with the entries that mattered there (named by Claude, or produced
+    by its changes)."""
+    examples = []
+    for item in answer.get("items") or []:
+        label = item.get("item")
+        where = found.get(label) or {}
+        fen = where.get("fen") or where.get("fen_start")
+        relevant = list(item.get("entries") or [])
+        relevant += [c.get("new_id") or c.get("id") for c in answer.get("changes") or []
+                     if c.get("item") == label and (c.get("new_id") or c.get("id"))]
+        if fen:
+            examples.append(dict(game=i, item=label, fen=fen, color="white" if color == chess.WHITE else "black",
+                                 relevant=list(dict.fromkeys(relevant))))
+    return examples
 
 # --- the prompt -------------------------------------------------------------------------------------------------
 
@@ -347,6 +364,7 @@ def learn_from_game(i, folder=None):
             mem = new
             lines += change_lines
             lines += [f"stats {n}" for n in apply_effects(mem, answer)]
+            benchmark.add_examples(labelled(answer, found, color, i))
         elif found:
             lines.append("[!] no valid changes after 2 attempts - memory kept as it was (usage stats still updated)")
         opening_note = record_opening(mem, rec, (answer or {}).get("opening") or {}, i)
