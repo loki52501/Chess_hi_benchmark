@@ -1,0 +1,27 @@
+# How entries from memory.yaml are picked for the move prompt. This is the policy only; the knowledge lives in memory.yaml.
+# Claude may improve this technique (Section 5 of PLAN.md); retrieval.py reads every value here.
+version: 1
+technique: tags+vector          # tags | tags+vector | tags+vector+learned
+budgets:                        # tokens of knowledge per move prompt (4 characters per token)
+  opening: 600
+  middlegame: 1200
+  endgame: 1000
+order:                          # pack groups in this order; an entry belongs to the first group in its class chain
+  opening: [Invariant, Opportunity, OpeningLine, OpeningPrinciple, Pattern]
+  middlegame: [Invariant, Opportunity, Plan, Pattern]
+  endgame: [Invariant, Opportunity, Plan, EndgameRef, Pattern]
+weights:                        # stage 2 score
+  tags: 3.0                     # per required or boost tag true in the position
+  vector: 2.0                   # imbalance similarity (0..1)
+  priority: 1.0                 # veto 3, scan 2, direct 1, advise 0
+  confidence: 1.0               # the entry's confidence (0..1)
+  novelty: 0.5                  # 1 / (1 + times retrieved)
+priority_values: {veto: 3, scan: 2, direct: 1, advise: 0}
+cache:
+  enabled: true
+  max_vector_change: 1          # reuse the last pick if the tags are the same and no imbalance hint moved more than this
+always_rerun: [Invariant, Opportunity]   # never taken from the cache
+tuning:
+  every_games: 5                # retune the weights from cited/helped/miss stats this often
+  step: 0.25
+log_top: 10                     # how many scored entries to log per move
