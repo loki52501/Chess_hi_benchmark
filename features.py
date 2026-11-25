@@ -151,7 +151,7 @@ def previous(board):   # the board before the last move, or None
     return before
 
 def queen_moves(board, color, first_plies=20):   # how many of color's first moves were queen moves
-    b, count = chess.Board(), 0
+    b, count = board.root(), 0
     for move in board.move_stack[:first_plies]:
         if b.turn == color and b.piece_type_at(move.from_square) == chess.QUEEN:
             count += 1
@@ -276,7 +276,7 @@ def signature(board, me=None):
                 move_prefix=san_moves(board))
 
 def san_moves(board):   # the game so far in SAN, both sides: ["e4", "e5", "Nf3", ...]
-    b, sans = chess.Board(), []
+    b, sans = board.root(), []
     for move in board.move_stack:
         sans.append(b.san(move))
         b.push(move)

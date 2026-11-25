@@ -138,10 +138,11 @@ class GameBoard:
 
     def prompt(self, board, sig, packed):
         legal = [board.san(m) for m in board.legal_moves]
-        sans = features.san_moves(board)
-        start = max(0, len(sans) - 2 * RECENT_MOVES)
-        recent = chess.Board().variation_san(board.move_stack) if start == 0 else \
-            " ".join(f"{(k + 2) // 2}.{'' if k % 2 == 0 else '..'} {s}" for k, s in enumerate(sans) if k >= start)
+        start = max(0, len(board.move_stack) - 2 * RECENT_MOVES)   # the last 15 moves, numbered from the real position
+        before = board.root()
+        for move in board.move_stack[:start]:
+            before.push(move)
+        recent = before.variation_san(board.move_stack[start:])
         color = "White" if self.color == chess.WHITE else "Black"
         checks = [("opportunities from the opponent's last move", self.opportunities(board, sig)),
                   ("candidates that leave one of my pieces attacked and undefended (veto unless they win more)", self.vetoed(board)),

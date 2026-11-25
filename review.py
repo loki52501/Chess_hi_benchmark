@@ -114,6 +114,14 @@ def review_pgn(game, engine, claude_moves=None):
         rows.append(row)
     return rows
 
+def load_review(i, games_dir=None):   # (rows, summary) from the files review_game wrote, or (None, None)
+    games_dir = games_dir or match.GAMES_DIR
+    rows_path, summary_path = f"{games_dir}/review_{i}.jsonl", f"{games_dir}/review_{i}.json"
+    if not (os.path.exists(rows_path) and os.path.exists(summary_path)):
+        return None, None
+    rows = [json.loads(l) for l in open(rows_path, encoding="utf-8") if l.strip()]
+    return rows, json.load(open(summary_path, encoding="utf-8"))
+
 def load_claude_moves(games_dir, i):   # ply -> the line match.py wrote for that Claude move
     p = f"{games_dir}/moves_{i}.jsonl"
     return {m["ply"]: m for m in (json.loads(l) for l in open(p, encoding="utf-8") if l.strip())} if os.path.exists(p) else {}

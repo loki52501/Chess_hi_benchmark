@@ -97,7 +97,7 @@ def ask_claude(prompt, timeout=None, effort=None):   # timeout: seconds (default
 
 def move_prompt(board):
     legal = [board.san(m) for m in board.legal_moves]
-    history = chess.Board().variation_san(board.move_stack) or "(none - game start)"
+    history = board.root().variation_san(board.move_stack) or "(none - game start)"
     color = "White" if board.turn == chess.WHITE else "Black"
     return (f"You are playing {color} in a chess game against Stockfish (skill {STOCKFISH_SKILL}).\n"
             f"Moves so far: {history}\n"
@@ -139,14 +139,16 @@ def unfinished_moves(i):   # the moves of game i if its PGN says it is still in 
     game = chess.pgn.read_game(open(path, encoding="utf-8"))
     return list(game.mainline_moves()) if game and game.headers.get("Result") == "*" else []
 
-def play_game(on_move=lambda board: None, i=None, resume=False):   # on_move is called after every move (used by the GUI)
-    """Play game i (default: the next free number). resume=True continues game i from its PGN if it was stopped halfway."""
+def play_game(on_move=lambda board: None, i=None, resume=False, start_fen=None, max_claude_moves=None, notes=None):
+    """Play game i (default: the next free number). resume=True continues game i from its PGN if it was stopped halfway.
+    For drills: start_fen starts from a position, max_claude_moves stops early (result "*"), notes seed the game state
+    ({"commitments": [...], "watchlist": [...]}). on_move is called after every move (used by the GUI)."""
     global claude_log
     engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH)
     engine.configure({"Skill Level": STOCKFISH_SKILL})
     files = []   # closed in finally, also when the game is stopped with Ctrl+C
     try:
-        board = chess.Board()
+        board = chess.Board(start_fen) if start_fen else chess.Board()
         models_used.clear()
         i = i or next_game_number()
         os.makedirs(GAMES_DIR, exist_ok=True)
@@ -166,14 +168,21 @@ def play_game(on_move=lambda board: None, i=None, resume=False):   # on_move is 
         if PROTOCOL == "full":
             import gameboard   # here, not at the top: gameboard imports match
             gb = gameboard.GameBoard(i, CLAUDE_COLOR, resume=bool(earlier))
+            for key, values in (notes or {}).items():
+                gb.state[key] = list(values)
         header = (f"Game {i} - {datetime.datetime.now():%Y-%m-%d %H:%M} - "
                   f"{players()}" + (f" - resumed after {len(earlier)} half-moves" if earlier else ""))
         game_log.write(header + "\n\n")
         log(f"===== {header} =====")
 
         result, reason = None, None
+        claude_moves = 0
         while not board.is_game_over():
+            if max_claude_moves is not None and claude_moves >= max_claude_moves and board.turn == CLAUDE_COLOR:
+                result, reason = "*", f"stopped after {max_claude_moves} Claude moves"
+                break
             if board.turn == CLAUDE_COLOR:
+                claude_moves += 1
                 move, info = gb.choose_move(board) if gb else (claude_move(board), {})
                 player = "Claude"
                 if move is not None:
@@ -196,7 +205,7 @@ def play_game(on_move=lambda board: None, i=None, resume=False):   # on_move is 
         summary = (f"\nResult: {result}{f' ({reason})' if reason else ''}\n"
                    f"Claude model: {', '.join(sorted(models_used)) or CLAUDE_MODEL}\n"
                    f"Stockfish skill: {STOCKFISH_SKILL}\n\n"
-                   f"{board}\n\nPGN: {chess.Board().variation_san(board.move_stack)}")
+                   f"{board}\n\nPGN: {board.root().variation_san(board.move_stack)}")
         log(summary)
         game_log.write(summary + "\n")
         return result
