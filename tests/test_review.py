@@ -61,17 +61,6 @@ def test_book_lines_are_legal():
 
 # --- phase ---------------------------------------------------------------------
 
-def test_phase():
-    assert review.phase(chess.Board()) == "opening"
-    full = chess.Board(); full.fullmove_number = 11
-    assert review.phase(full) == "middlegame"
-    no_queens = chess.Board("rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 20")
-    assert review.phase(no_queens) == "endgame"
-    q_r_each = chess.Board("3qk2r/5ppp/8/8/8/8/5PPP/3QK2R w - - 0 30")      # 9+5 = 14 each
-    assert review.phase(q_r_each) == "middlegame"
-    q_minor_each = chess.Board("3qkb2/5ppp/8/8/8/8/5PPP/3QKN2 w - - 0 30")  # 9+3 = 12 each
-    assert review.phase(q_minor_each) == "endgame"
-
 # --- Great and Miss with real Stockfish on a hand-made position ----------------
 # White to move: the black queen on d5 hangs to Rd1 (and attacks Rd1 itself).
 # Rxd5 is the only good move -> Great. Anything else lets Black take the rook -> Miss.
@@ -188,3 +177,37 @@ def test_pairs(capsys):
     review.print_pairs(fake_rows(["Best", "Great", "Best", "Mistake", "Miss"]))
     out = capsys.readouterr().out
     assert "Stockfish found 1... e5!!" in out and "after Stockfish's 2... Nc6 (Mistake), Claude played 3. Bc4 instead of Nf3" in out
+
+# --- segments, turning point, opponent mistakes (step 1 of PLAN.md) -----------
+
+def rows_for(wins, classes=None):   # alternating Claude (White) / Stockfish rows; wins = Claude's win% before each Claude move
+    rows = []
+    for k, w in enumerate(wins):
+        after = wins[k + 1] if k + 1 < len(wins) else w - 5
+        rows.append(dict(ply=2 * k + 1, side="white", player="Claude", san=f"c{k}", best_san=f"b{k}", fen_before=f"f{k}",
+                         win_before=w, win_after=after, cls=(classes or {}).get(2 * k + 1, "Good"), phase="middlegame", loss=1.0))
+        rows.append(dict(ply=2 * k + 2, side="black", player="Stockfish", san=f"s{k}", best_san=f"sb{k}", fen_before=f"g{k}",
+                         win_before=50, win_after=50, cls=(classes or {}).get(2 * k + 2, "Best"), phase="middlegame", loss=0.0))
+    return rows
+
+def test_turning_point():
+    tp = review.turning_point(rows_for([55, 50, 47, 40, 30, 20]))
+    assert tp["ply"] == 5 and tp["san"] == "c2" and tp["move_number"] == 3
+    assert review.turning_point(rows_for([55, 40, 50, 60])) is None        # recovered: final win% >= 45
+    assert review.turning_point(rows_for([40, 30, 20])) is None            # never had 45%
+
+def test_opponent_mistakes_punished_or_missed():
+    rows = rows_for([50, 50, 50], classes={2: "Mistake", 3: "Best", 4: "Blunder", 5: "Inaccuracy"})
+    found = review.opponent_mistakes(rows)
+    assert [(m["san"], m["punished"]) for m in found] == [("s0", True), ("s1", False)]
+    assert found[1]["best_reply"] == "b2"
+
+def test_segments():
+    rows = [dict(ply=p, cls="Best" if p < 20 else "Mistake", loss=0 if p < 20 else 15) for p in range(1, 42, 2)]
+    acc = lambda rs: round(sum(review.move_accuracy(r["loss"]) for r in rs) / len(rs), 1)
+    seg = review.segments(rows, acc)
+    assert list(seg) == ["1-10", "11-20", "21-30"]
+    assert seg["1-10"]["counts"] == {"Best": 10} and seg["11-20"]["counts"] == {"Mistake": 10} and seg["1-10"]["accuracy"] == 100.0
+
+def test_only_legal_move_is_never_great():
+    assert review.classify(0, True, 0, 0, win_best=90, win_second=None) == "Best"

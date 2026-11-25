@@ -1,5 +1,5 @@
 import chess, chess.engine, chess.pgn, json, math, os, sys
-import match   # Stockfish path and games folder
+import match, phase as phases   # Stockfish path and games folder; the phase of a position
 
 REVIEW_DEPTH = 18     # how deep full-strength Stockfish checks every position
 REVIEW_THREADS = 2    # CPU threads for the review engine
@@ -7,7 +7,9 @@ MATE_CP = 10000       # a forced mate counts as +-10000 centipawns
 CLASSES = ["Book", "Great", "Best", "Excellent", "Good", "Inaccuracy", "Mistake", "Miss", "Blunder"]
 GOOD_OR_BETTER = {"Book", "Great", "Best", "Excellent", "Good"}
 WORSE_THAN_GOOD = {"Inaccuracy", "Mistake", "Miss", "Blunder"}
-PHASES = ["opening", "middlegame", "endgame"]
+PHASES = phases.PHASES
+SEGMENT = 10          # accuracy and class counts are also given per this many full moves
+TURNING_WIN = 45      # the turning point: Claude's last move with at least this win% before it never came back
 NAGS = {"Great": chess.pgn.NAG_BRILLIANT_MOVE, "Best": chess.pgn.NAG_GOOD_MOVE, "Inaccuracy": chess.pgn.NAG_DUBIOUS_MOVE,
         "Mistake": chess.pgn.NAG_MISTAKE, "Miss": chess.pgn.NAG_MISTAKE, "Blunder": chess.pgn.NAG_BLUNDER}   # !! ! ?! ? ? ??
 MARKS = {"Great": "!!", "Mistake": "?", "Miss": "MISS", "Blunder": "??"}   # flagged in the printed move list
@@ -30,15 +32,7 @@ def win_pct(cp):   # chance of winning (0-100) for the side whose eval this is
 def move_accuracy(loss):   # 100 = perfect move, 0 = threw the game away
     return max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * loss) - 3.1669))
 
-def phase(board):
-    if board.fullmove_number <= 10:
-        return "opening"
-    def material(color):   # knights, bishops, rooks, queens (not pawns)
-        return sum(len(board.pieces(p, color)) * v for p, v in ((chess.KNIGHT, 3), (chess.BISHOP, 3), (chess.ROOK, 5), (chess.QUEEN, 9)))
-    no_queens = not board.pieces(chess.QUEEN, chess.WHITE) and not board.pieces(chess.QUEEN, chess.BLACK)
-    if no_queens or (material(chess.WHITE) <= 13 and material(chess.BLACK) <= 13):
-        return "endgame"
-    return "middlegame"
+phase = phases.phase   # shared with play
 
 def is_book(sans):   # sans = every move of the game up to and including this one
     return len(sans) <= 8 and any(line[:len(sans)] == sans for line in BOOK_LINES)
@@ -174,8 +168,45 @@ def summarize(rows, game):
                            accuracy_by_phase={p: acc([r for r in mine if r["phase"] == p]) for p in PHASES},
                            moves_by_phase={p: sum(r["phase"] == p for r in mine) for p in PHASES},
                            counts={c: sum(r["cls"] == c for r in mine) for c in CLASSES})
+        sides[side]["segments"] = segments(mine, acc)
     return dict(white=game.headers.get("White"), black=game.headers.get("Black"), result=game.headers.get("Result"),
-                depth=REVIEW_DEPTH, sides=sides, calibration=calibration(rows))
+                depth=REVIEW_DEPTH, sides=sides, calibration=calibration(rows), turning_point=turning_point(rows),
+                opponent_mistakes=opponent_mistakes(rows), transitions=phases.transitions(game))
+
+def segment_name(row):   # "1-10", "11-20", ... by full move number
+    start = ((row["ply"] + 1) // 2 - 1) // SEGMENT * SEGMENT + 1
+    return f"{start}-{start + SEGMENT - 1}"
+
+def segments(rows, acc):   # {"1-10": {moves, accuracy, counts}, ...} for one side
+    found = {}
+    for r in rows:
+        found.setdefault(segment_name(r), []).append(r)
+    return {name: dict(moves=len(rs), accuracy=acc(rs), counts={c: n for c in CLASSES if (n := sum(r["cls"] == c for r in rs))})
+            for name, rs in found.items()}
+
+def turning_point(rows):
+    """Claude's last move with win% >= TURNING_WIN, after which its win% stayed below that to the end. None if it recovered."""
+    mine = [r for r in rows if r["player"] == "Claude"]
+    if not mine or mine[-1]["win_after"] >= TURNING_WIN:
+        return None
+    last = next((r for r in reversed(mine) if r["win_before"] >= TURNING_WIN), None)
+    if last is None:
+        return None
+    return dict(ply=last["ply"], move_number=(last["ply"] + 1) // 2, san=last["san"], best_san=last["best_san"],
+                fen=last["fen_before"], win_before=last["win_before"], win_after=last["win_after"], phase=last["phase"],
+                cls=last["cls"])
+
+def opponent_mistakes(rows):
+    """Every Stockfish Inaccuracy/Mistake/Blunder/Miss and whether Claude's next move punished it (Best or Great) or missed it."""
+    found = []
+    for k, r in enumerate(rows):
+        if r["player"] == "Stockfish" and r["cls"] in WORSE_THAN_GOOD:
+            reply = rows[k + 1] if k + 1 < len(rows) else None
+            found.append(dict(ply=r["ply"], move_number=(r["ply"] + 1) // 2, san=r["san"], cls=r["cls"], loss=r["loss"],
+                              phase=r["phase"], reply=reply["san"] if reply else None, reply_cls=reply["cls"] if reply else None,
+                              best_reply=reply["best_san"] if reply else None,
+                              punished=bool(reply) and reply["cls"] in ("Best", "Great")))
+    return found
 
 def correlation(xs, ys):   # Pearson; None if too few points or no variation
     if len(xs) < 3:
@@ -250,7 +281,21 @@ def review_game(i, games_dir=None, engine=None, quiet=False):
         print_moves(rows)
         print_pairs(rows)
         print_calibration(summary["calibration"])
+        print_extra(summary)
     return rows, summary
+
+def print_extra(summary):   # segments, turning point, the opponent's mistakes, phase changes
+    me = next((s for s in summary["sides"].values() if s["player"] == "Claude"), None)
+    if me:
+        print("\nClaude per 10 moves: " + "  ".join(f"{name} {seg['accuracy']}" for name, seg in me["segments"].items()))
+    tp = summary["turning_point"]
+    print("\nTurning point: " + (f"{tp['move_number']}. {tp['san']} ({tp['cls']}, win% {tp['win_before']} -> {tp['win_after']}, "
+                                 f"best {tp['best_san']}, {tp['phase']})" if tp else "none (Claude never fell below 45% for good)"))
+    print("Stockfish mistakes: " + (", ".join(f"{m['move_number']}...{m['san']} ({m['cls']}) "
+                                               f"{'punished' if m['punished'] else 'missed, best ' + str(m['best_reply'])}"
+                                               for m in summary["opponent_mistakes"]) or "none"))
+    print("Phase changes: " + (", ".join(f"move {t['move_number']} {t['from']} -> {t['to']} ({t['reason']})"
+                                         for t in summary["transitions"]) or "none"))
 
 def print_calibration(cal):
     print("\nClaude's self-assessment vs the engine:")
