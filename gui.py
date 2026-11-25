@@ -1,5 +1,5 @@
 import tkinter as tk, threading, queue, time, chess
-import match, learn   # reuses claude_move, play_game, the log file etc. + learning after the game
+import match   # reuses claude_move, play_game, the log file etc.
 
 SQ = 64          # size of one square in pixels
 MOVE_DELAY = 2   # seconds to pause after every move, so you can follow the game
@@ -52,12 +52,7 @@ log_box = tk.Text(root, width=60, wrap="word", font=("Consolas", 10))
 log_box.pack(side="right", fill="both", expand=True)
 draw(chess.Board())
 
-def run():   # play one game, then learn from it (the new rules show up in the right panel)
-    i = match.next_game_number()
-    match.play_game(on_move, i=i)
-    learn.learn_from_game(i)
-
 # the game runs in a background thread so the window doesn't freeze while Claude thinks
-threading.Thread(target=run, daemon=True).start()
+threading.Thread(target=match.play_game, args=(on_move,), daemon=True).start()
 poll()
 root.mainloop()
