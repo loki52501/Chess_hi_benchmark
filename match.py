@@ -11,8 +11,10 @@ CLAUDE_EFFORT = "medium"                    # how hard Claude thinks: low / medi
 CLAUDE_TIMEOUT = 300                        # seconds per answer; slower = attempt fails and Claude is asked again
 TIMED_OUT = "(no answer - timed out)"       # what ask_claude returns when Claude Code took too long
 GAMES_DIR = "games"                         # game_<i>.log (moves), game_<i>.pgn and claude_<i>.log (thinking) go here
+PROTOCOL = os.environ.get("PROTOCOL", "full")   # "full": GameBoard + knowledge (gameboard.py); "basic": the plain prompt below
 claude_log = None                           # Claude's thinking for the current game (opened in play_game)
 models_used = set()                         # exact model ids Claude Code reported in this game
+last_call = {}                              # seconds / tokens / cost of the latest ask_claude call
 
 def games_file(name):
     return os.path.join(GAMES_DIR, name)
@@ -58,15 +60,17 @@ def players():   # "Claude [opus] (White) vs Stockfish [skill 10] (Black)"
     claude, stockfish = f"Claude [{CLAUDE_MODEL}]", f"Stockfish [skill {STOCKFISH_SKILL}]"
     return f"{claude} (White) vs {stockfish} (Black)" if CLAUDE_COLOR == chess.WHITE else f"{stockfish} (White) vs {claude} (Black)"
 
-def ask_claude(prompt, timeout=None):   # timeout: seconds, default CLAUDE_TIMEOUT
-    timeout = timeout or CLAUDE_TIMEOUT
+def ask_claude(prompt, timeout=None, effort=None):   # timeout: seconds (default CLAUDE_TIMEOUT); effort: default CLAUDE_EFFORT
+    global last_call
+    timeout, effort = timeout or CLAUDE_TIMEOUT, effort or CLAUDE_EFFORT
+    last_call = dict(seconds=timeout, tokens_in=0, tokens_out=0, cost=0.0)
     # -p = answer once and exit, --tools "" = no tools (so it can't run Stockfish itself)
     # --strict-mcp-config + --setting-sources "" = skip MCP servers/plugins/hooks (~5s instead of ~37s per move)
     # --output-format json = reply comes with extra info, including the exact model id that answered
     log_file(f">>> REQUEST ({datetime.datetime.now():%H:%M:%S})\n{prompt}")
     start = time.time()
     try:
-        result = subprocess.run([CLAUDE, "-p", prompt, "--tools", "", "--model", CLAUDE_MODEL, "--effort", CLAUDE_EFFORT,
+        result = subprocess.run([CLAUDE, "-p", prompt, "--tools", "", "--model", CLAUDE_MODEL, "--effort", effort,
                                  "--output-format", "json",
                                  "--no-session-persistence", "--strict-mcp-config", "--setting-sources", ""],
                                 capture_output=True, text=True, encoding="utf-8", timeout=timeout,
@@ -75,6 +79,7 @@ def ask_claude(prompt, timeout=None):   # timeout: seconds, default CLAUDE_TIMEO
         log_file(f"<<< RESPONSE: none, timed out after {timeout}s")
         return TIMED_OUT
     seconds = time.time() - start
+    last_call = dict(seconds=seconds, tokens_in=0, tokens_out=0, cost=0.0)
     try:
         data = json.loads(result.stdout)
     except json.JSONDecodeError:   # e.g. Claude Code printed an error instead of JSON
@@ -84,6 +89,7 @@ def ask_claude(prompt, timeout=None):   # timeout: seconds, default CLAUDE_TIMEO
     models_used.update(data.get("modelUsage", {}))   # e.g. {"claude-sonnet-5-5": {...}}
     usage = data.get("usage", {})
     tokens_in = usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0) + usage.get("cache_creation_input_tokens", 0)
+    last_call = dict(seconds=seconds, tokens_in=tokens_in, tokens_out=usage.get("output_tokens", 0), cost=data.get("total_cost_usd", 0))
     log_file(f"<<< RESPONSE [{', '.join(data.get('modelUsage', {}))}] {seconds:.0f}s, "
              f"{tokens_in} in / {usage.get('output_tokens', 0)} out tokens, ${data.get('total_cost_usd', 0):.4f}, "
              f"stop: {data.get('stop_reason')}{', ERROR' if data.get('is_error') else ''}")
@@ -148,9 +154,18 @@ def play_game(on_move=lambda board: None, i=None, resume=False):   # on_move is 
         mode = "a" if earlier else "w"   # a resumed game adds to its logs
         claude_log = open(games_file(f"claude_{i}.log"), mode, encoding="utf-8")
         game_log = open(games_file(f"game_{i}.log"), mode, encoding="utf-8")
-        files += [claude_log, game_log]
+        if earlier and os.path.exists(games_file(f"moves_{i}.jsonl")):   # keep only the lines for moves that are in the PGN
+            keep = [l for l in open(games_file(f"moves_{i}.jsonl"), encoding="utf-8") if l.strip() and json.loads(l)["ply"] <= len(earlier)]
+            with open(games_file(f"moves_{i}.jsonl"), "w", encoding="utf-8") as f:
+                f.writelines(keep)
+        moves_log = open(games_file(f"moves_{i}.jsonl"), mode, encoding="utf-8")   # one line per Claude move, read by review.py
+        files += [claude_log, game_log, moves_log]
         for move in earlier:
             board.push(move)
+        gb = None
+        if PROTOCOL == "full":
+            import gameboard   # here, not at the top: gameboard imports match
+            gb = gameboard.GameBoard(i, CLAUDE_COLOR, resume=bool(earlier))
         header = (f"Game {i} - {datetime.datetime.now():%Y-%m-%d %H:%M} - "
                   f"{players()}" + (f" - resumed after {len(earlier)} half-moves" if earlier else ""))
         game_log.write(header + "\n\n")
@@ -159,7 +174,12 @@ def play_game(on_move=lambda board: None, i=None, resume=False):   # on_move is 
         result, reason = None, None
         while not board.is_game_over():
             if board.turn == CLAUDE_COLOR:
-                player, move = "Claude", claude_move(board)
+                move, info = gb.choose_move(board) if gb else (claude_move(board), {})
+                player = "Claude"
+                if move is not None:
+                    moves_log.write(json.dumps(dict(ply=len(board.move_stack) + 1, move_number=board.fullmove_number,
+                                                    san=board.san(move), **info)) + "\n")
+                    moves_log.flush()
                 if move is None: result, reason = "0-1" if CLAUDE_COLOR == chess.WHITE else "1-0", "Claude forfeits: no legal move"; break
             else:
                 player, move = "Stockfish", engine.play(board, chess.engine.Limit(time=0.1)).move

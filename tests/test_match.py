@@ -35,6 +35,7 @@ def test_log_survives_characters_the_console_cannot_show(tmp_path, monkeypatch):
 
 @pytest.mark.skipif(not os.path.exists(match.STOCKFISH), reason="Stockfish not found")
 def test_resume_a_game_stopped_halfway(tmp_path, monkeypatch):
+    monkeypatch.setattr(match, "PROTOCOL", "basic")   # this test fakes claude_move, which only the basic protocol uses
     monkeypatch.setattr(match, "GAMES_DIR", str(tmp_path))
     monkeypatch.setattr(match, "log", lambda text: match.log_file(text))   # keep the test output quiet
     calls = {"n": 0}
