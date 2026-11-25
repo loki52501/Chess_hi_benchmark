@@ -100,3 +100,42 @@ def test_experiment_runs_a_config_in_its_own_folder(run_dir, monkeypatch):
     assert (run_dir / "games_baseline" / "game_1.pgn").exists() and (run_dir / "games_baseline" / "knowledge" / "memory.yaml").exists()
     assert match.GAMES_DIR.endswith("games") and match.PROTOCOL == "full"          # restored afterwards
     assert "| baseline | 1 |" in open(run_dir / "experiments" / "summary.md", encoding="utf-8").read()
+
+# --- deploy ---------------------------------------------------------------------------------------------------
+
+def test_s3_sync(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(series.shutil, "which", lambda name: "/usr/bin/aws")
+    monkeypatch.setattr(series.subprocess, "run", lambda args, **kw: calls.append(args) or type("R", (), {"returncode": 0, "stderr": ""})())
+    monkeypatch.delenv("S3_BUCKET", raising=False)
+    assert series.sync_to_s3() is None and calls == []                      # off unless S3_BUCKET is set
+    monkeypatch.setenv("S3_BUCKET", "my-bucket")
+    monkeypatch.setenv("S3_PREFIX", "run1")
+    assert series.sync_to_s3() is True
+    assert [c[4] for c in calls] == ["s3://my-bucket/run1/games", "s3://my-bucket/run1/knowledge"]
+
+DEPLOY = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "deploy")
+
+def working_bash():   # a bash that really runs (on Windows, System32's bash.exe needs WSL and may not work)
+    import subprocess
+    for candidate in (os.environ.get("BASH"), r"C:\Program Files\Gitinash.exe", shutil.which("bash")):
+        if candidate and os.path.exists(candidate):
+            try:
+                if subprocess.run([candidate, "-c", "exit 0"], capture_output=True, timeout=20).returncode == 0:
+                    return candidate
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+    return None
+
+@pytest.mark.skipif(not working_bash(), reason="no working bash")
+@pytest.mark.parametrize("script", ["aws_setup.sh", "run.sh"])
+def test_deploy_scripts_parse(script):
+    import subprocess
+    done = subprocess.run([working_bash(), "-n", os.path.join(DEPLOY, script)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+def test_env_example_lists_the_variables_and_no_secrets():
+    text = open(os.path.join(DEPLOY, "env.example"), encoding="utf-8").read()
+    for var in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "S3_BUCKET", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+        assert f"{var}=\n" in text   # listed, and empty
+    assert ".env" in open(os.path.join(os.path.dirname(DEPLOY), ".gitignore"), encoding="utf-8").read().split()

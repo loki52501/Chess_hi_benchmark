@@ -1,7 +1,12 @@
 # separate project with its own git repo
 lichess-tauri/
-# generated game data (logs, PGNs, reviews)
+# secrets: ANTHROPIC_API_KEY / CLAUDE_CODE_OAUTH_TOKEN / AWS keys - never commit
+.env
+# generated game data (logs, PGNs, reviews, drills) and experiment output
 games/
+games_*/
+experiments/
+.venv/
 __pycache__/
 .pytest_cache/
 .remember/

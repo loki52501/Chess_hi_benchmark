@@ -1,4 +1,4 @@
-import argparse, json, os, time, collections
+import argparse, json, os, shutil, subprocess, time, collections
 import chess
 import match, phase as phases   # same settings as match.py: CLAUDE_MODEL, STOCKFISH_SKILL, PROTOCOL, ...
 
@@ -84,6 +84,26 @@ def run_game(state, i, learn_on=True, drills_on=True):
     game["minutes"] = round((time.time() - start) / 60, 1)
     save(state)
     write_status(state, i, step="done")
+    sync_to_s3()
+
+def sync_to_s3():   # optional: copy games/ and knowledge/ to S3 after every game, so results survive the instance
+    bucket = os.environ.get("S3_BUCKET")
+    if not bucket:
+        return None
+    import memory
+    prefix = os.environ.get("S3_PREFIX", "chess_comp")
+    aws = shutil.which("aws")
+    if not aws:
+        print("[!] S3_BUCKET is set but the aws CLI is not installed - not syncing")
+        return False
+    ok = True
+    for local, name in ((match.GAMES_DIR, "games"), (memory.KNOWLEDGE_DIR, "knowledge")):
+        done = subprocess.run([aws, "s3", "sync", local, f"s3://{bucket}/{prefix}/{name}", "--only-show-errors"],
+                              capture_output=True, text=True)
+        if done.returncode != 0:
+            ok = False
+            print(f"[!] S3 sync of {local} failed: {done.stderr.strip()[:300]}")
+    return ok
 
 def review_summary(i):
     import review
