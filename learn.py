@@ -338,7 +338,9 @@ def learn_from_game(i, folder=None):
     try:
         game = chess.pgn.read_game(open(match.games_file(f"game_{i}.pgn"), encoding="utf-8"))
         color = claude_color(game)
-        rows, summary = review.review_game(i, games_dir, quiet=True)
+        rows, summary = review.load_review(i, games_dir)   # the series reviews first; otherwise review now
+        if rows is None:
+            rows, summary = review.review_game(i, games_dir, quiet=True)
         moves = review.load_claude_moves(games_dir, i)
         mem = memory.load(folder)
         update_usage_stats(mem, rows, moves)
@@ -372,6 +374,8 @@ def learn_from_game(i, folder=None):
             lines.append(f"opening: {opening_note}")
         memory.save(mem, folder, change=f"postmortem of game {i}: " + ("; ".join(l for l in lines if not l.startswith("stats")) or "stats only"))
         memory.snapshot(match.games_file(f"knowledge_after_game_{i}"), folder)
+        with open(match.games_file(f"postmortem_{i}.json"), "w", encoding="utf-8") as f:   # for metrics.py
+            json.dump(dict(game=i, items=(answer or {}).get("items") or [], changes=lines, accepted=bool(answer) and not problems), f, indent=1)
         log("Changes:\n  " + "\n  ".join(lines or ["(stats only)"]))
         return lines
     finally:

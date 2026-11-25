@@ -16,6 +16,12 @@ claude_log = None                           # Claude's thinking for the current 
 models_used = set()                         # exact model ids Claude Code reported in this game
 last_call = {}                              # seconds / tokens / cost of the latest ask_claude call
 
+class StopRequested(Exception):
+    """games/STOP exists: stop cleanly between moves (the game can be resumed)."""
+
+def stop_requested():
+    return os.path.exists(games_file("STOP"))
+
 def games_file(name):
     return os.path.join(GAMES_DIR, name)
 
@@ -109,8 +115,9 @@ def move_prompt(board):
             "MOVE: <move>\n"
             "where <move> is copied exactly from the legal moves list.")
 
-def parse_move(reply, legal):   # the last "MOVE: xxx" in the reply, or None if it isn't a legal move
-    found = re.findall(r"MOVE:\s*([^\s*`]+)", reply)
+def parse_move(reply, legal):   # the last "MOVE: xxx" (or <move>xxx</move>) in the reply, or None if it isn't a legal move
+    found = re.findall(r"MOVE:\s*([^\s*`]+)|<move>\s*([^\s<*`]+)", reply, re.I)
+    found = [a or b for a, b in found]
     move = found[-1].strip(".") if found else None
     return move if move in legal else None
 
@@ -178,6 +185,8 @@ def play_game(on_move=lambda board: None, i=None, resume=False, start_fen=None, 
         result, reason = None, None
         claude_moves = 0
         while not board.is_game_over():
+            if stop_requested():
+                raise StopRequested(f"games/STOP found at move {board.fullmove_number}")
             if max_claude_moves is not None and claude_moves >= max_claude_moves and board.turn == CLAUDE_COLOR:
                 result, reason = "*", f"stopped after {max_claude_moves} Claude moves"
                 break

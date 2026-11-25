@@ -213,6 +213,10 @@ def run(game_i, summary=None, rows=None, mem_folder=None, max_attempts=MAX_ATTEM
     drill = existing or new_drill(game_i, summary)
     if drill is None:
         return None
+    if existing is None and os.path.exists(drill_path(drill)):   # a drill stopped halfway continues from its file
+        drill = yaml.safe_load(open(drill_path(drill), encoding="utf-8"))
+        if drill["status"] in ("solved", "unsolved"):
+            return drill
     match.claude_log = open(os.path.join(match.GAMES_DIR, f"drill_{drill['game']}_{drill['move']}.log"), "a", encoding="utf-8")
     try:
         drill["status"] = "open"
