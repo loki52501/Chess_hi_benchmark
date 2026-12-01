@@ -48,6 +48,9 @@ def reply_move(reply, legal):   # <move>SAN</move>, else the old "MOVE: x" line;
             return m
     return match.parse_move(reply, legal)
 
+def resigned(reply):   # did Claude answer <move>resign</move>?
+    return (parse_reply(reply).get("move") or "").strip().strip("*`.").lower() in ("resign", "resigns")
+
 def parse_imbalances(text):   # "king_safety me -1 them +1: reason" lines -> {dim: (me, them, reason)}
     found = {}
     for line in (text or "").splitlines():
@@ -174,7 +177,7 @@ class GameBoard:
                 + "\n\nKNOWLEDGE for this position (apply in this order: opportunities, invariant veto, transition, plan, patterns):\n"
                 + ("\n".join(memory.render(l) for l in packed) or "(none)") + "\n\n"
                 + examples.block(shown) + ahead
-                + PHASE_NOTES[ph] + "\n\n" + ANSWER
+                + PHASE_NOTES[ph] + "\n\n" + ANSWER + (RESIGN_LINE if match.may_resign(board) else "")
                 + guard.request([x for x in slot if x in {l["id"] for l in packed}]))
 
     def look_ahead(self, board):
@@ -248,6 +251,13 @@ class GameBoard:
             reply = match.ask_move(prompt, effort=EFFORT[sig["phase"]])
             spent = {k: spent[k] + match.last_call.get(k, 0) for k in spent}
             match.log(reply)
+            if match.may_resign(board) and resigned(reply):   # nothing else looks at a resignation: the game ends (match.play_game)
+                parsed = parse_reply(reply)
+                a = parsed.get("assessment") or {}
+                match.log_file(f"[resign] {parsed.get('reason') or '(no reason given)'}")
+                return match.RESIGN, dict(phase=sig["phase"], effort=match.move_effort(EFFORT[sig["phase"]]), attempts=attempt, prompt_tokens=prompt_tokens,
+                                          resigned=True, self_eval=a.get("eval"), trend=a.get("trend"), why=a.get("why"),
+                                          reason=parsed.get("reason") or None, memory=self.memory_on, **spent)
             san = reply_move(reply, legal)
             if san:
                 settled = None
@@ -367,6 +377,9 @@ PHASE_NOTES = {
     "middlegame": "MIDDLEGAME: follow or switch the plan; check every enemy forcing move; trade only when the imbalances favour you.",
     "endgame": "ENDGAME: activate the king; create, push or stop passed pawns; count tempi; rooks behind passed pawns.",
 }
+
+RESIGN_LINE = ("\nYou may resign instead of moving: answer <move>resign</move> if you believe the position is lost, with no "
+               "realistic draw or perpetual check. The decision is yours; say why in <reason>.")
 
 ANSWER = """Answer in this format. Only <move> is required.
 <scan>opportunities from the opponent's last move, or none</scan>

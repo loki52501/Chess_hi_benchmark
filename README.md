@@ -30,8 +30,10 @@ lessons from game to game make Claude win more?**
   mode won at 2620.
 - **Replay of game 51** from move 30 (+4.3 for Claude), with lessons written from game 51's own errors in memory:
   the original was lost, the replay was **won by checkmate**, with 0 mistakes in 27 moves (endgame accuracy 74.8 → 96.6).
-- **Final test game:** game 52, control (no memory), effort max, Claude Black vs Stockfish 2720. The result will be
-  added here when it finishes.
+- **Final test game (game 52):** control (no memory), effort max, Claude Black vs Stockfish 2720. **Lost 1-0, Claude
+  resigned at move 66** (option offered from move 61). Accuracy 91.9, 2 Mistakes, 8 Inaccuracies, 0 Blunders; level by
+  the engine until 37...Qf6, then a lost queen ending against an a-pawn. Eval correlation 0.91 but the size understated
+  (−0.7 to −2.1 while the engine went to −8). Cost $87.80, 12.1 h, 4.3M output tokens. Series total: control 0/0/10.
 
 ## Evaluation metrics
 
@@ -101,6 +103,9 @@ against simply re-asking the same prompt, because a re-ask alone changes the mov
 | 600-token answer limit | Ignored in practice at high effort (68k–159k tokens per move) | Removed 2026-11-30 |
 | `<reason>` tag before `<move>` | Claude states why, what it rejected, what ending it aims for | Live from replay 51r |
 | Effort max (`match.BIG_GAMES`), 128k cap, 1,800 s timeout | Game 51: $55, 7.35 h, still lost; one timeout | Per-game setting |
+| No move timeout (from game 52 move 46) | Longest call afterwards 1,989 s; move 45 had timed out at 1,800 s | Live |
+| Resign option (`match.RESIGN_FROM`, game 52 move 61+) | Claude declined at 61–65 ("a perpetual is realistic"), resigned at 66 with a correct line | Game 52 only |
+| Safety-check resume fix (`series.py`) | A resumed game now keeps its recorded setting | Fix |
 | Replay from a checkpoint (game 51r) | Won from the position lost in game 51 | Separate record, no learning |
 
 ## Running it

@@ -10,7 +10,8 @@ replay (51r), two stopped attempts at 2720 and one final control game (52). Data
 | Mode | Games | W | D | L | Accuracy | M+B / game | Bad moves / move | Eval MAE |
 |---|---|---|---|---|---|---|---|---|
 | Memory + RSI | 42 | 13 | 2 | 27 | 92.58 | 2.10 | 4.81% | 1.59 |
-| Control | 9 | 0 | 0 | 9 | 92.42 | 3.11 | 4.48% | 1.53 |
+| Control (1–51) | 9 | 0 | 0 | 9 | 92.42 | 3.11 | 4.48% | 1.53 |
+| Control incl. game 52 | 10 | 0 | 0 | 10 | 92.37 | 3.0 | – | – |
 
 Matched by Stockfish level:
 
@@ -125,4 +126,18 @@ beats a plain re-ask. Most prompt and knowledge changes did not.
 
 ## 9. Final test game
 
-Game 52: control (no memory), effort max, Claude Black vs Stockfish 2720. Result to be added.
+Game 52: control (no memory), effort max, Claude Black vs Stockfish 2720. **1-0, Black resigns (move 66).**
+
+- Engine review: accuracy 91.9 (opening 98.4, middlegame 91.4, endgame 89.8); 29 Best, 1 Great, 8 Inaccuracies,
+  2 Mistakes (26...Qc5, 37...Qf6), 0 Blunders. Stockfish 93.2.
+- Turning point 37...Qf6 (win% 50 → 33): White's 37.Kd2 was a Miss and Claude did not punish it (37...Qd5+). White's
+  queenside majority made a passed a-pawn; 56...Qd6 let it reach a6 and 62...Qd3 ended the checks.
+- Calibration: MAE 1.39, correlation 0.91. Direction right, size wrong: Claude said −0.7 to −2.1 while the engine went
+  to about −8. At move 64 it declined to resign ("a perpetual is a realistic outcome"); at move 66 it resigned with a
+  correct line (a7 and a8=Q, no perpetual once the king reaches h2). Engine at the resignation: +9.4 for White.
+- Cost: $87.80, 12.1 h of thinking, 4.3M output tokens, 66 calls; one earlier call timed out at 1,800 s (move 45),
+  after which the timeout was removed.
+- Comparison at the same level (one game each, not a measurement): memory + high effort (stopped game 52) was −5.4 by
+  move 36; memory + max (stopped 52b) −0.4 at move 15; no memory + max (this game) level to move 37, lost at 66.
+
+Final series record: memory 13 W / 2 D / 27 L (42 games), control 0 W / 0 D / 10 L (10 games).

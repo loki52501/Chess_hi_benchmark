@@ -28,10 +28,15 @@ def phase():   # the phase a game played now belongs to
 claude_log = None                           # Claude's thinking for the current game (opened in play_game)
 models_used = set()                         # exact model ids Claude Code reported in this game
 last_call = {}                              # seconds / tokens / cost of the latest ask_claude call
-BIG_GAMES = (51, 52)                        # series games whose move decisions get the larger allowance below (series.run_game)
+BIG_GAMES = (51, 52, 53)                       # series games whose move decisions get the larger allowance below (series.run_game)
 BIG_EFFORT = {}                             # game: effort - a big game played at this effort instead of MOVE_BIG's (none now: game 52 is replayed at max)
-MOVE_BIG = dict(effort="max", max_output=128_000, timeout=1800)   # effort max; the output cap (thinking included) at the model's
-                                            # ceiling - a ceiling, never mentioned in a prompt; seconds before an answer is given up
+MOVE_BIG = dict(effort="max", max_output=128_000, timeout=None)   # effort max; the output cap (thinking included) at the model's
+                                            # ceiling - a ceiling, never mentioned in a prompt; timeout: seconds before an answer is
+                                            # given up, None = never (user, game 52 from move 48 on: "no timeouts anymore"; it was 1800)
+NO_TIMEOUT = "no timeout"                   # ask_claude(timeout=NO_TIMEOUT): wait for the answer however long it takes
+RESIGN_FROM = {52: 61, 53: 1}               # game: the first move at which Claude may resign (53: from the start; user, game 52: "if claude knows it's losing resign the game")
+RESIGN = "resign"                           # <move>resign</move>: what choose_move returns in place of a move when Claude resigns
+resign_from = None                          # RESIGN_FROM's move number while that game is being PLAYED, else None
 move_big = None                             # MOVE_BIG while a game of BIG_GAMES is being PLAYED, else None
 output_cap = None                           # the output cap of the call being made (set by ask_move only)
 
@@ -105,6 +110,9 @@ def players():   # "Claude [opus] (White) vs Stockfish [skill 10] (Black)"
 
 ARG_LIMIT = 100_000   # bytes: a longer prompt goes to Claude Code on stdin instead of as an argument
 
+def may_resign(board):   # is the resign option in this move's prompt? Claude's own decision: no engine, no eval is consulted
+    return resign_from is not None and board.fullmove_number >= resign_from
+
 def big_allowance(i):   # MOVE_BIG for a game of BIG_GAMES (at the game's own effort when BIG_EFFORT names one), else None
     return dict(MOVE_BIG, effort=BIG_EFFORT.get(i, MOVE_BIG["effort"])) if i in BIG_GAMES else None
 
@@ -119,14 +127,15 @@ def ask_move(prompt, effort=None):
         return ask_claude(prompt, effort=effort)
     output_cap = move_big["max_output"]
     try:
-        return ask_claude(prompt, timeout=move_big["timeout"], effort=move_big["effort"])
+        return ask_claude(prompt, timeout=move_big["timeout"] or NO_TIMEOUT, effort=move_big["effort"])
     finally:
         output_cap = None
 
-def ask_claude(prompt, timeout=None, effort=None):   # timeout: seconds (default CLAUDE_TIMEOUT); effort: default CLAUDE_EFFORT
+def ask_claude(prompt, timeout=None, effort=None):   # timeout: seconds (default CLAUDE_TIMEOUT) or NO_TIMEOUT; effort: default CLAUDE_EFFORT
     global last_call
     timeout, effort = timeout or CLAUDE_TIMEOUT, effort or CLAUDE_EFFORT
-    last_call = dict(seconds=timeout, tokens_in=0, tokens_out=0, cost=0.0)
+    timeout = None if timeout == NO_TIMEOUT else timeout
+    last_call = dict(seconds=timeout or 0, tokens_in=0, tokens_out=0, cost=0.0)
     # -p = answer once and exit, --tools "" = no tools (so it can't run Stockfish itself)
     # --strict-mcp-config + --setting-sources "" = skip MCP servers/plugins/hooks (~5s instead of ~37s per move)
     # --output-format json = reply comes with extra info, including the exact model id that answered
@@ -263,6 +272,14 @@ def play_game(on_move=lambda board: None, i=None, resume=False, start_fen=None, 
                 claude_moves += 1
                 move, info = gb.choose_move(board) if gb else (claude_move(board), {})
                 player = "Claude"
+                if move == RESIGN:   # Claude's own decision (match.may_resign): the game ends here, with the resignation on record
+                    moves_log.write(json.dumps(dict(ply=len(board.move_stack) + 1, move_number=board.fullmove_number, san=RESIGN, **info)) + "\n")
+                    moves_log.flush()
+                    side = "White" if CLAUDE_COLOR == chess.WHITE else "Black"
+                    result, reason = "0-1" if CLAUDE_COLOR == chess.WHITE else "1-0", f"{side} resigns"
+                    log(">> Claude resigns")
+                    game_log.write(f"{board.fullmove_number}.{'' if board.turn == chess.WHITE else '..'} resigns  (Claude)\n")
+                    break
                 if move is not None:
                     moves_log.write(json.dumps(dict(ply=len(board.move_stack) + 1, move_number=board.fullmove_number,
                                                     san=board.san(move), **info)) + "\n")

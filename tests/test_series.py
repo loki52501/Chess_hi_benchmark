@@ -331,11 +331,62 @@ def test_the_big_allowance_is_on_only_while_a_big_game_is_played(run_dir, monkey
 
 def test_a_big_game_can_be_played_at_its_own_effort_with_the_same_cap_and_timeout():
     assert match.big_allowance(51) == match.big_allowance(52) == match.MOVE_BIG and match.MOVE_BIG["effort"] == "max"
-    assert match.big_allowance(50) is None and match.big_allowance(53) is None
+    assert match.big_allowance(50) is None and match.big_allowance(54) is None
     match.BIG_EFFORT[53] = "high"
     try:
-        assert match.big_allowance(53) is None   # only a game of BIG_GAMES
+        assert match.big_allowance(54) is None   # only a game of BIG_GAMES
         match.BIG_EFFORT[52] = "high"
         assert match.big_allowance(52) == dict(match.MOVE_BIG, effort="high")
     finally:
         match.BIG_EFFORT.clear()
+
+def test_a_game_resumed_mid_way_is_played_with_the_safety_check_its_row_records(run_dir, monkeypatch):
+    series.main(["--games", "1", "--no-learning"])
+    path = os.path.join(match.GAMES_DIR, "series_checkpoint.json")
+    state = json.load(open(path))
+    row = state["games"]["1"]
+    for key in ("result", "reviewed", "done"):
+        row.pop(key, None)
+    row["safety_check"] = False                      # the row of a game started while the check was off ...
+    json.dump(state, open(path, "w"))
+    monkeypatch.setattr(match, "SAFETY_CHECK", True)   # ... resumed by a fresh process, where the module default is on
+    seen = []
+    original = match.play_game
+    def play(**kwargs):
+        seen.append(match.SAFETY_CHECK)
+        return original(**kwargs)
+    monkeypatch.setattr(match, "play_game", play)
+    series.main(["--games", "1", "--no-learning"])
+    assert seen == [False] and match.SAFETY_CHECK is True
+
+@needs_stockfish
+def test_the_resign_option_is_given_to_the_named_game_only_and_taken_back(run_dir, monkeypatch):
+    monkeypatch.setattr(match, "RESIGN_FROM", {2: 7})
+    seen = []
+    original = match.play_game
+    def play(**kwargs):
+        seen.append((kwargs["i"], match.resign_from))
+        return original(**kwargs)
+    monkeypatch.setattr(match, "play_game", play)
+    series.main(["--games", "2", "--no-learning"])
+    assert seen == [(1, None), (2, 7)] and match.resign_from is None
+
+@needs_stockfish
+def test_a_colour_already_in_a_games_row_is_kept(run_dir, monkeypatch):
+    series.main(["--games", "1", "--no-learning"])                    # game 1: White, by the alternation
+    path = os.path.join(match.GAMES_DIR, "series_checkpoint.json")
+    state = json.load(open(path))
+    assert state["games"]["1"]["color"] == "white"
+    state["total"] = 3
+    state["games"]["3"] = {"color": "black"}                          # game 3 would be White too; its row says Black
+    json.dump(state, open(path, "w"))
+    seen = []
+    original = match.play_game
+    def play(**kwargs):
+        seen.append((kwargs["i"], match.CLAUDE_COLOR))
+        return original(**kwargs)
+    monkeypatch.setattr(match, "play_game", play)
+    series.main(["--games", "3", "--no-learning"])
+    assert seen == [(2, chess.BLACK), (3, chess.BLACK)]
+    assert json.load(open(path))["games"]["3"]["color"] == "black"
+    assert "Black \"Claude" in open(os.path.join(match.GAMES_DIR, "game_3.pgn")).read()

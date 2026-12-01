@@ -133,7 +133,7 @@ def run_game(state, i, learn_on=True, drills_on=True):
     import learn, drills, benchmark, refactor, review   # here, so the basic harness runs without them
     game = state["games"].setdefault(str(i), {})
     game.setdefault("color", "white" if color_of(state, i) == chess.WHITE else "black")
-    match.CLAUDE_COLOR = color_of(state, i)
+    match.CLAUDE_COLOR = chess.WHITE if game["color"] == "white" else chess.BLACK   # the row decides: a colour set there beforehand is kept
     start = time.time()
     if state.get("ladder"):
         game.setdefault("elo", level(state, i))   # fixed when the game starts; its review and drills use the same level
@@ -155,11 +155,16 @@ def run_game(state, i, learn_on=True, drills_on=True):
         write_status(state, i)
         match.MEMORY = not game["control"]
         match.move_big = match.big_allowance(i)   # the larger thinking allowance, for the PLAY only
-        try:
+        match.resign_from = match.RESIGN_FROM.get(i)   # the resign option, from that move on (None: no such option)
+        safety_default = match.SAFETY_CHECK
+        match.SAFETY_CHECK = bool(game["safety_check"])   # a game is played under what its row says: a game resumed mid-way
+        try:                                              # skips check_safety above, and must not fall back to the default
             game["result"] = match.play_game(i=i, resume=True, on_move=lambda b: write_status(state, i, b))
         finally:
             match.MEMORY = True   # only the PLAY is without memory: the review, postmortem and drill run as normal
             match.move_big = None
+            match.resign_from = None
+            match.SAFETY_CHECK = safety_default
         save(state)
     write_status(state, i, step="review")   # every game is reviewed, also without learning (metrics need it)
     step(state, game, "reviewed", lambda: review.review_game(i, quiet=True)[1]["result"])

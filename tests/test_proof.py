@@ -250,5 +250,21 @@ def test_a_move_decision_is_asked_as_always_unless_a_big_game_is_being_played(mo
     assert calls == [("p", dict(effort="low"), None)]
     monkeypatch.setattr(match, "move_big", match.MOVE_BIG)
     match.ask_move("p", effort="low")
-    assert calls[1] == ("p", dict(timeout=match.MOVE_BIG["timeout"], effort="max"), 128000)   # the same prompt
+    assert calls[1] == ("p", dict(timeout=match.NO_TIMEOUT, effort="max"), 128000)   # the same prompt, no time limit
     assert match.output_cap is None and match.move_effort("low") == "max"
+
+def test_a_big_game_move_waits_for_the_answer_without_a_time_limit_and_other_calls_keep_theirs(monkeypatch, tmp_path):
+    import subprocess
+    monkeypatch.undo()                                         # the real ask_claude, not the fixture's guard
+    monkeypatch.setattr(match, "GAMES_DIR", str(tmp_path))
+    seen = []
+    def run(args, **kw):
+        seen.append(kw["timeout"])
+        return subprocess.CompletedProcess(args, 0, stdout='{"result": "<move>e4</move>", "usage": {}, "modelUsage": {}}', stderr="")
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(match, "log_file", lambda *a, **k: None)
+    monkeypatch.setattr(match, "move_big", match.MOVE_BIG)
+    assert match.MOVE_BIG["timeout"] is None and match.ask_move("p") == "<move>e4</move>"
+    monkeypatch.setattr(match, "move_big", None)
+    match.ask_move("p"); match.ask_claude("p", timeout=77)
+    assert seen == [None, match.CLAUDE_TIMEOUT, 77]
