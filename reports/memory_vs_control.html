@@ -1,0 +1,244 @@
+<title>Memory Versus Control</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE work: a findings report for the person running the experiment
+   IDEA a match scoresheet: memory games vs control games, then annotated positions like a chess column
+   PICTURE matched-Elo score bars (memory vs control) as the headline chart; small boards for examples
+   COLOUR white ground, board-green #1f5f3f leading, ink #101814, one red #c0392b for errors
+   TYPE Space Grotesk headings + Inter text
+   LAYOUT title + verdict + chart across the top; figures row; then sections with text beside boards; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1411);--ink:light-dark(#101814,#e7efe9);--mute:light-dark(#55625a,#9db0a4);--green:light-dark(#1f5f3f,#5fc28e);--pale:light-dark(#eaf3ee,#16241c);--red:light-dark(#c0392b,#ff6b5c);--line:light-dark(#d5e0d9,#2a3a31);--lsq:light-dark(#eeeed2,#c9c9ad);--dsq:light-dark(#769656,#5d7a43)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.4vw,48px)}
+h2{font-size:clamp(23px,2.6vw,30px);margin-top:.2em}
+h3{font-size:19px}
+p{margin:.5em 0 1em;max-width:68ch}
+.lede{font-size:18px;color:var(--ink)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:40px;align-items:start}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:22px}
+.fg{background:var(--bg);padding:14px 16px}
+.fg b{display:block;font:700 28px/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
+.fg span{font-size:14px;color:var(--mute)}
+.chart{border:1px solid var(--line);padding:18px 20px}
+.chart h3{margin-bottom:4px}
+.chart .sub{font-size:14px;color:var(--mute);margin:0 0 14px}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.row .bar{height:22px;background:var(--pale);position:relative}
+.row .bar i{position:absolute;inset:0 auto 0 0;background:var(--green)}
+.row.c .bar i{background:var(--red)}
+.row .v{white-space:nowrap;font-variant-numeric:tabular-nums}
+.grp{margin:14px 0 4px;font-weight:600;font-size:14px}
+.key{display:flex;gap:18px;font-size:13px;color:var(--mute);margin-top:12px;flex-wrap:wrap}
+.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.alt{background:var(--pale)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px}
+.verdict{border-left:4px solid var(--green);padding:4px 0 4px 16px;margin:18px 0}
+.verdict.r{border-color:var(--red)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ex{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;padding:22px 0;border-top:1px solid var(--line)}
+.ex:first-of-type{border-top:0}
+.board{width:240px;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);border:1px solid var(--line)}
+.board div{display:flex;align-items:center;justify-content:center;font-size:23px;line-height:1}
+.board .l{background:var(--lsq)}.board .d{background:var(--dsq)}
+.board .hl{box-shadow:inset 0 0 0 3px var(--red)}
+.board .bs{box-shadow:inset 0 0 0 3px #1d6fd1}
+.cap{font-size:13px;color:var(--mute);margin-top:6px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;margin-right:6px;border:1px solid currentColor}
+.tag.m{color:var(--green)}.tag.c{color:var(--red)}
+blockquote{margin:10px 0;padding:8px 14px;background:var(--pale);font-size:15px}
+.wl{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+ul{padding-left:1.2em;max-width:70ch}li{margin:.3em 0}
+.small{font-size:14px;color:var(--mute)}
+@media(max-width:860px){.top,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.ex{grid-template-columns:minmax(0,1fr)}.board{width:min(240px,100%)}table{font-size:13px}th,td{padding:6px 4px}.row{grid-template-columns:6.5em minmax(0,1fr) 3.8em}}
+</style>
+
+<section class="band"><div class="wrap top">
+  <div>
+    <h1>Memory and RSI won 13 games; the same model without them won none</h1>
+    <p class="lede">Over 51 games against Stockfish, Claude with memory scored 13 wins, 2 draws and 27 losses. In the 9 control games, with memory off, it lost all 9. Compared at the same Stockfish strength, the gap is unlikely to be luck (about a 4% chance).</p>
+    <p>The difference is not in average move quality. Both modes play about 92.5% accurate chess. Memory helps in a narrower and more specific way: <b>it stops some recurring errors in positions Claude has met before, and it converts winning positions.</b> It does not make Claude stronger in general. Against 2620 neither mode won a single game.</p>
+  </div>
+  <div class="chart">
+    <h3>Score at the same Stockfish strength</h3>
+    <p class="sub">Points per game (win 1, draw ½). Control games came every 5th game, at the ladder level of the time.</p>
+    <div id="bars"></div>
+    <div class="key"><span><i style="background:var(--green)"></i>Memory + RSI on</span><span><i style="background:var(--red)"></i>Control (off)</span></div>
+  </div>
+</div>
+<div class="wrap figs">
+  <div class="fg"><b>13–2–27</b><span>memory games (42)</span></div>
+  <div class="fg"><b>0–0–9</b><span>control games (9)</span></div>
+  <div class="fg"><b>92.6 / 92.4</b><span>accuracy, memory / control</span></div>
+  <div class="fg"><b>2.1 / 3.1</b><span>mistakes + blunders per game</span></div>
+  <div class="fg"><b>4.8% / 4.5%</b><span>bad moves per move</span></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>What the two modes actually are</h2>
+  <div class="two">
+    <div>
+      <p><span class="tag m">Memory + RSI</span> Each move, the code extracts features of the position (phase, material, tags such as <i>piece_undefended</i>) and retrieves up to about 1,500 tokens of lessons from a library of 289 entries. Two always-on rules (I01, I08: count attackers and defenders, leave nothing loose) and, since this week, P144 (steer for a winnable endgame) are shown on every middlegame and endgame move. A veto and a lookahead check the move.</p>
+      <p>After each game the <b>RSI loop</b> runs: an engine review, a postmortem in which Claude writes new lessons, and drills that replay the lost positions until Claude finds the right move. That is how the library grew to 289 entries.</p>
+    </div>
+    <div>
+      <p><span class="tag c">Control</span> The same model, the same prompt format, the same thinking effort. No lesson entries, no examples, no veto, no lookahead. The quick threat check (D1) still runs. The review and postmortem still run afterwards, but nothing they produce is shown in a control game.</p>
+      <p>So the control isolates one question: <b>what does carrying lessons into the game change?</b></p>
+      <p class="small">Caveat: there are only 9 control games, and they were played at the level the ladder had reached. Treat the comparison as strong evidence on results and weak evidence on everything else.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>The clear distinction: where it shows and where it doesn't</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Measure</th><th>Memory + RSI</th><th>Control</th><th>Reading</th></tr></thead>
+    <tbody>
+      <tr><td>Result</td><td class="n">13 W, 2 D, 27 L</td><td class="n">0 W, 0 D, 9 L</td><td><b>Clear difference.</b> At matched strength the controls would be expected to win about 3 of 9.</td></tr>
+      <tr><td>Wins by band</td><td class="n">6 W 2 D (1620–2120)<br>2 W (2420–2520)<br>0 W (2620)</td><td class="n">0 / 4<br>0 / 3<br>0 / 2</td><td>Memory's edge is real up to 2520 and vanishes at 2620.</td></tr>
+      <tr><td>Accuracy</td><td class="n">92.6</td><td class="n">92.4</td><td>No difference in average move quality.</td></tr>
+      <tr><td>Mistakes + blunders per game</td><td class="n">2.1</td><td class="n">3.1</td><td>Looks better, but control games ran longer (69 moves vs 57).</td></tr>
+      <tr><td>Bad moves per move (incl. Misses)</td><td class="n">4.8%</td><td class="n">4.5%</td><td><b>No difference</b> once game length is accounted for.</td></tr>
+      <tr><td>Eval error (MAE)</td><td class="n">1.59 pawns</td><td class="n">1.53 pawns</td><td>Both modes misjudge positions by the same amount.</td></tr>
+      <tr><td>Bad-move rate when a lesson was followed vs not</td><td class="n">5.05% vs 5.04%</td><td class="n">—</td><td>Following a lesson did not lower the error rate on average.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="verdict"><p><b>The honest summary:</b> memory does not make Claude a better chess player move by move. It wins more games because it avoids a handful of specific, repeated errors in recognisable situations, and because its errors tend to come where they cost less. The examples below show both sides.</p></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Without memory: the same error types, uncorrected</h2>
+  <p>In every control game Claude reached a playable or even winning position and then made one move that decided the game. Its own reasons show it didn't see the danger.</p>
+
+  <div class="ex">
+    <div><div class="board" data-fen="r4rk1/ppp3pp/2n1R3/3q4/2pp4/5N2/PPPQ1PPP/4R1K1" data-hl="a8,e8" data-bs="d8"></div><div class="cap">Game 40, control, Black vs 2620. Black to move.</div></div>
+    <div>
+      <h3>Two pawns up, then drops a rook to a counting error</h3>
+      <p>Claude was two pawns up with a 73% chance to win. It played <b>14...Rae8?</b>, offering to trade rooks on the e-file. But e8 is attacked by both White rooks and defended only by the f8 rook: 15.Rxe8 Rxe8 16.Rxe8+ and a rook is lost. Win chance fell <span class="wl">59% → 10%</span>. Best was 14...Rad8.</p>
+      <blockquote>Claude's reason: "two extra pawns; rook trades defuse White's activity"</blockquote>
+      <p>This is exactly the attacker-against-defender count that the always-on rule I08 forces in memory games. Without it, Claude didn't count.</p>
+    </div>
+  </div>
+
+  <div class="ex">
+    <div><div class="board" data-fen="6R1/r6p/2R1pk1P/pp6/1r3P2/4PK2/8/8" data-hl="f6" data-bs="b4"></div><div class="cap">Game 30, control, Black vs 2520. Black to move.</div></div>
+    <div>
+      <h3>A level rook endgame given away by one king step</h3>
+      <p>The position was even (50%). Claude played <b>40...Kf7??</b>, stepping into 41.Rg7+, after which the a7 rook falls. Win chance went <span class="wl">50% → 7%</span>. Best was 40...Rb1, putting the rook behind White's king.</p>
+      <blockquote>Claude's reason: "Kf7 gains tempo, blunts White's rook play, and the a/b passers stay strong"</blockquote>
+      <p>This was the last of six mistakes in that game. It shows the control pattern: confident reasons, no check of the opponent's forcing replies.</p>
+    </div>
+  </div>
+
+  <div class="ex">
+    <div><div class="board" data-fen="" data-empty="1"></div><div class="cap">Game 45, control, White vs 2620.</div></div>
+    <div>
+      <h3>58 moves of near-equal play, then one blunder</h3>
+      <p>In game 45 Claude held a 2620 engine level for 58 moves (96.8% accuracy overall, the best of any control game). At move 59 it pushed <b>59.g7?</b>, which lost its pawn. Win chance went <span class="wl">50% → 19%</span>, and it lost after 134 moves. Best was 59.Kd6.</p>
+      <p>High accuracy and still a loss: the control games show that <b>average quality was never the problem</b>. One unchecked move per game was.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>With memory and RSI: where it made the difference</h2>
+
+  <div class="ex">
+    <div><div class="board" data-fen="8/5k2/2R2p1b/3p3p/1P1P2r1/P2b1NB1/1P2rPP1/R4K2" data-hl="c6" data-bs="c3"></div><div class="cap">Game 51 / replay 51r, White to move 30. Engine: +4.1.</div></div>
+    <div>
+      <h3>RSI at its clearest: lose a position, learn from it, then win it</h3>
+      <p>In <b>game 51</b> Claude played 30.Kg1 here, then 35.Ra2??, and lost. The RSI loop then wrote lessons from those errors: P141 ("when enemy rooks invade my second rank, counterattack with my rook instead of guarding pawns"), plus P142 and P143 from drills on move 35.</p>
+      <p>In the <b>replay</b> from this position, with those lessons in memory, Claude played <b>30.Rc3!</b> (the engine's best), then <b>35.Rc7+</b>, the check it had missed, and won by checkmate on move 56.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Moves 30–end</th><th>Game 51</th><th>Replay 51r</th></tr></thead>
+        <tbody>
+          <tr><td>Result</td><td>Lost, mated on move 47</td><td><b>Won, mated Black on move 56</b></td></tr>
+          <tr><td>Mistakes + blunders</td><td class="n">5 + 1 (+1 Miss)</td><td class="n">0</td></tr>
+          <tr><td>Endgame accuracy</td><td class="n">74.8</td><td class="n">96.6</td></tr>
+        </tbody>
+      </table></div>
+      <blockquote>Replay move-30 reason: "This is the move that worked in game 51 from the same set-up"</blockquote>
+      <p class="small">This is learning in a specific position, not general skill. Several changes went in at once (P144, the reason line, no length limit), so the win can't be credited to any single one.</p>
+    </div>
+  </div>
+
+  <div class="ex">
+    <div><div class="board" data-fen="8/5k2/5p2/3p3p/1P1Pb3/P1R1P1r1/1P1r2P1/R3NK2" data-empty="0" data-hl="e1" data-bs="g2"></div><div class="cap">Game 51, after 32.Ne1. A lesson applied.</div></div>
+    <div>
+      <h3>A retrieved lesson leads to the engine's best move</h3>
+      <p>At move 32 of game 51, retrieval put PT62 ("guard g2 twice with an idle piece") and P41 into the prompt. Claude's lesson check said "follow: yes" for both and played <b>32.Ne1</b>, Stockfish's top choice, defending g2 against Black's rook and bishop.</p>
+      <p>This is the mechanism working as designed: features → retrieval → a lesson from an earlier game → the right move. Across the series Claude followed a lesson 1,373 times.</p>
+    </div>
+  </div>
+
+  <div class="ex">
+    <div><div class="board" data-fen="" data-empty="1"></div><div class="cap">Wins at the top of the ladder.</div></div>
+    <div>
+      <h3>Converting wins against 2420 and 2520</h3>
+      <p>Both wins above 2400 came in memory games. Game 27 (vs 2420) had 96.1% accuracy and zero mistakes or blunders. In game 36 (vs 2520, as Black) Claude won with a queen-and-bishop attack on White's king, finishing with 38...Qxg2#. No control game ever reached a win, even from winning positions like game 40.</p>
+      <p>Drills also show learning that sticks to a position. After game 51, retests of earlier lost positions passed in 2 of 4 cases (games 41 and 48 marked "learned"), and the new drill on 51/35 transferred to 5 of 7 similar positions.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Where memory hurt</h2>
+  <p>The lessons are written in plain language, so they can also push in the wrong direction. Two clear cases:</p>
+  <div class="two">
+    <div>
+      <h3>Game 51, 35.Ra2: the counting rule over-applied</h3>
+      <p>I08 tells Claude to count attackers and guards on every unit, "pawns included". At move 35 Claude counted carefully (b2 1/0, e3 1/1, g2 3/2) and guarded a pawn with 35.Ra2. It rejected Rc7+ because "e3 hangs". The engine rated that line 0.00, and Ra2 lost 3.5 pawns. The same rule that saves memory games from game-40-style rook drops made Claude passive here.</p>
+    </div>
+    <div>
+      <h3>Aborted game 52, 13...e4: P144 cited, plan misjudged</h3>
+      <p>In the high-effort attempt at 2720 Claude cited P144 on 13...e4 and named the ending it was steering for. The move gave White the d4 square and a protected passed pawn on c6, a 1.9-pawn swing. Claude then rated the position 0.0 for 23 moves while the engine slid to −5. A lesson can be cited correctly and the position still be misjudged.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>What this means</h2>
+  <ul>
+    <li><b>Memory and RSI change results, not raw strength.</b> 13 wins vs 0, but equal accuracy, equal error rate per move and equal evaluation error.</li>
+    <li><b>The benefit is specific.</b> It shows up in positions or patterns Claude has seen before. The replay of game 51 is the strongest example: one loss produced lessons that won the same position.</li>
+    <li><b>Without memory the failure mode is the single unchecked move.</b> Control games 30, 40 and 45 each turned on one move whose reason sounded confident and skipped the opponent's forcing reply.</li>
+    <li><b>Memory has a ceiling.</b> At 2620 and above, memory games scored 0 of 13. More lessons did not close that gap, and lessons like I08 can over-correct.</li>
+    <li><b>The weakest link in both modes is judgement of the position.</b> Evaluation error is about 1.6 pawns either way. That is the next thing to fix, more than adding lessons.</li>
+  </ul>
+  <p class="small">Sources: series_checkpoint.json, review_N.json and review_N.jsonl (engine review), moves_N.jsonl (lessons and reasons) for games 1–51; replay_51r and aborted_52 folders. Win chances use the series' formula. The "about 4%" is the chance that 9 controls would all fail to win if they won as often as memory games at the same strength.</p>
+</div></section>
+
+<script>
+{
+const data=[["1620–2120",54,"7 / 13",0,"0 / 4"],["2420–2520",20,"2 / 10",0,"0 / 3"],["2620",0,"0 / 13",0,"0 / 2"]];
+document.getElementById('bars').innerHTML=data.map(d=>`<div class="grp">Stockfish ${d[0]}</div>
+<div class="row"><span>Memory</span><div class="bar"><i style="width:${d[1]}%"></i></div><span class="v">${d[1]}% · ${d[2]}</span></div>
+<div class="row c"><span>Control</span><div class="bar"><i style="width:${d[3]}%"></i></div><span class="v">${d[3]}% · ${d[4]}</span></div>`).join('');
+const P={k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'};
+document.querySelectorAll('.board').forEach(b=>{
+  const fen=b.dataset.fen;
+  if(!fen){b.style.display='none';return}
+  const hl=(b.dataset.hl||'').split(','),bs=(b.dataset.bs||'').split(',');
+  let cells=[];
+  fen.split('/').forEach((r,ri)=>{let f=0;for(const ch of r){if(/\d/.test(ch)){for(let i=0;i<+ch;i++){cells.push([ri,f++,''])}}else{cells.push([ri,f++,ch])}}});
+  b.innerHTML=cells.map(([r,f,ch])=>{
+    const sq='abcdefgh'[f]+(8-r);
+    const cls=((r+f)%2?'d':'l')+(hl.includes(sq)?' hl':'')+(bs.includes(sq)?' bs':'');
+    const white=ch&&ch===ch.toUpperCase();
+    const g=ch?(white?P[ch.toLowerCase()]:P[ch].replace('♔','♚').replace('♕','♛').replace('♖','♜').replace('♗','♝').replace('♘','♞').replace('♙','♟')):'';
+    return `<div class="${cls}" style="color:${white?'#fff':'#111'};${white?'text-shadow:0 0 2px #000,0 0 1px #000':''}">${g}</div>`;
+  }).join('');
+});
+}
+</script>

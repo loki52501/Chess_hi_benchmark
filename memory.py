@@ -9,7 +9,21 @@ SECTIONS = ("invariants", "opportunities", "opening", "middlegame", "endgame")  
 MAX_DEPTH = 4                    # Concept -> Pattern -> DoubleAttack -> KnightFork
 INDEX_KEYS = ("tags_required", "tags_boost", "imbalance_profile", "move_prefix", "material_signature")
 IMBALANCES = ("king_safety", "material", "pawn_structure", "piece_activity", "space", "open_lines", "passed_pawns", "initiative")
-SQUARE = re.compile(r"(?<![a-zA-Z])[a-h][1-8](?![0-9])")   # e4; also inside moves like Bd4 (only allowed in examples)
+SQUARE = re.compile(r"(?<![a-zA-Z])[a-h][1-8](?![0-9])")   # e4 (only allowed in examples)
+# An entry is an IDEA, not a move order: its rule fields name no moves and no move numbers (those belong in examples).
+EXAMPLE_KEYS = {"game", "move", "fen", "side", "note",                                   # what Claude writes
+                "mover", "phase", "tags", "material", "pawns",                              # the position, computed by examples.py
+                "played", "played_win", "punishment", "right", "right_win", "reason",
+                "lesson"}   # lesson: True = a drill lesson was stored with this position (drills.store_lessons)       # the teaching fields, from the run's files
+RULE_FIELDS = ("applies_when", "how_to_use", "goal", "steps", "check", "on_fail", "exploit", "defend")
+SAN_MOVE = re.compile(r"(?<![A-Za-z0-9])(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][18]=[QRBN]|O-O(?:-O)?|0-0(?:-0)?)"
+                      r"[+#]?(?![A-Za-z0-9])")                                    # Nf5, Bxc6+, exd6, e8=Q, O-O
+MOVE_NUMBER = re.compile(r"\bmoves?\s+\d+\b|\b\d{1,3}\.(?:\.\.)?\s?(?=[KQRBNa-hO0])(?:[KQRBN]?[a-h]?x?[a-h][1-8]|O-O|0-0)"
+                         r"|\.\.\.\s?(?:[KQRBN]?[a-h]?x?[a-h][1-8]|O-O|0-0)", re.I)   # "at move 14", "14.Nxc6", "...Qb6+"
+
+def move_order(value):   # the concrete moves and move numbers found in a rule field's text ([] = it is an idea)
+    s = text(value)
+    return sorted(set(m.group(0).strip() for rx in (SAN_MOVE, MOVE_NUMBER) for m in rx.finditer(s)))
 
 class KnowledgeError(ValueError):
     """memory.yaml does not meet the contract."""
@@ -91,9 +105,15 @@ def problems(memory):
         for field in ("applies_when", "how_to_use"):
             if not e.get(field):
                 found.append(f"{where}: missing {field}")
-            elif SQUARE.search(text(e[field])):
+        for field in RULE_FIELDS:
+            if not e.get(field):
+                continue
+            if field in ("applies_when", "how_to_use") and SQUARE.search(text(e[field])):
                 found.append(f"{where}: {field} names exact squares ({', '.join(sorted(set(SQUARE.findall(text(e[field])))))}); "
                              "describe the pattern, squares belong in examples")
+            if move_order(e[field]):
+                found.append(f"{where}: {field} names concrete moves or move numbers ({', '.join(move_order(e[field]))}); "
+                             "store the idea so it applies in other games, and put this game's moves in an example (fen, note)")
         if e.get("class") in classes and "Pattern" in safe_chain(classes, e["class"]):
             how = e.get("how_to_use")
             if not isinstance(how, dict) or not how.get("exploit") or not how.get("defend"):
@@ -105,8 +125,8 @@ def problems(memory):
             if dim not in IMBALANCES:
                 found.append(f"{where}: unknown imbalance {dim!r}")
         for ex in e.get("examples") or []:
-            if not isinstance(ex, dict) or set(ex) - {"game", "move", "fen", "side", "note"}:
-                found.append(f"{where}: examples are {{game, move, fen, side}}")
+            if not isinstance(ex, dict) or set(ex) - EXAMPLE_KEYS:
+                found.append(f"{where}: examples are {{game, move, fen, side, note}} (code adds the position and teaching fields)")
                 break
     for name, cls in classes.items():   # class size limits (e.g. at most 8 invariants)
         limit = cls.get("max")
@@ -130,7 +150,29 @@ def load(folder=None):
         memory = yaml.safe_load(f)
     return validate(normalize(memory))
 
+def repair(memory):
+    """Entries written before an add's example was filed correctly carry a stray 'example' key and an empty examples
+    list: move it into examples, with the game taken from the changelog line that added the entry. Returns the ids fixed."""
+    fixed = []
+    for e in entries(memory):
+        stray = e.get("example")
+        if "example" not in e:
+            continue
+        del e["example"]
+        if isinstance(stray, dict):
+            added = next((str(c.get("change", "")) for c in reversed(memory.get("changelog") or [])   # the latest: ids get reused
+                          if re.search(rf"added {re.escape(str(e.get('id')))} \(", str(c.get("change", "")))), "")
+            game = re.match(r"(?:drill (\d+)/|postmortem of game (\d+))", added)
+            number = int(game.group(1) or game.group(2)) if game else None
+            e.setdefault("examples", []).append(dict(stray, **({} if "game" in stray or number is None else {"game": number})))
+        fixed.append(e.get("id"))
+    return fixed
+
 def save(memory, folder=None, change=None):   # validates first; adds a changelog line when change is given
+    fixed = repair(memory)
+    if fixed:
+        memory.setdefault("changelog", []).append(dict(date=f"{datetime.date.today()}", schema_version=memory.get("schema_version"),
+                                                     change=f"repair: moved a stray example into examples for {', '.join(fixed)}"))
     if change:
         memory.setdefault("changelog", []).append(dict(date=f"{datetime.date.today()}", schema_version=memory.get("schema_version"),
                                                      change=change))

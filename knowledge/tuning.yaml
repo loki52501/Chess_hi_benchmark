@@ -1,0 +1,147 @@
+budgets:
+  opening: null
+  middlegame: null
+  endgame: null
+example_budget: 320
+example_min_similarity: 0.75
+examples_shown: 2
+core_slot: 200
+match_slots: 2
+never_cited_factor: 0.5
+weights:
+  tags: 5.0
+  vector: null
+  priority: null
+  confidence: null
+  novelty: null
+prompts:
+  safety_check: 'You chose {move}. Forcing replies to test: {forcing}. For each of your pieces the opponent attacks,
+    count its defenders, including queens and bishops on long diagonals and rooks along ranks. If taking it loses
+    material for the opponent, it is NOT a threat: do not change your move to defend it. Change your move only if
+    a listed reply really wins material or mates. Reply with <move>final move</move> and <check>the threat you tested
+    and why it is or is not real</check>.'
+changelog:
+- date: '2026-11-26'
+  drill: 5/20
+  key: core_slot
+  old: 300
+  new: 200
+  why: I01/I02/I04/I08 appear in nearly every prompt and are cited as boilerplate, while P24 and P25 were not shown
+    (T3 rows 3 and 4, not_retrieved).
+- date: '2026-11-26'
+  drill: 6/19
+  key: weights.tags
+  old: null
+  new: 3.5
+  why: In T3#2, P27 matched both required tags and all 9 boost tags, yet lost the slot to P06 and P04. In T3#3 and
+    T3#4, PT10 and PT18 had every required tag true and were still not shown.
+- date: '2026-11-26'
+  drill: 1/8
+  key: core_slot
+  old: 200
+  new: 200
+  why: 'kept: first transfer scores [0.375, 0.375] before, [0.5, 1.0] after'
+- date: '2026-11-26'
+  drill: 7/11
+  key: weights.tags
+  old: 3.5
+  new: 3.5
+  why: 'kept: first transfer scores [0.375, 0.5] before, [1.0, 0.625] after'
+- date: '2026-11-26'
+  drill: 9/19
+  key: weights.tags
+  old: 3.5
+  new: 5.0
+  why: Fully matched learned entries (PT23, P28, P34) were outranked by core invariants in all recall rows of tests
+    2-3, at tags=3.5.
+- date: '2026-11-27'
+  drill: 2/14
+  key: weights.tags
+  old: 5.0
+  new: 5.0
+  why: 'kept: first transfer scores [0.625, 0.375] before, [0.5, 0.5] after'
+- date: '2026-11-27'
+  drill: phase 3
+  key: example_budget
+  old: 320
+  new: 400
+  why: 'phase 3: the reworded examples (shared feature, WORKED, FAILED, rule) are about 170 tokens each, so two
+    no longer fit in 320'
+- date: '2026-11-27'
+  drill: 11/25
+  key: prompts.safety_check
+  old: 'SAFETY CHECK. You chose {move}. After it, the opponent has these forcing moves (found by code, no engine):
+
+    {forcing}
+
+    For each one, say what you play in reply and whether you lose material. If {move} loses material or allows a
+
+    decisive attack, change it. Answer with:
+
+    <check>one short line per forcing move: my reply, and whether I lose material</check>
+
+    <move>{move}, or a better move from the legal moves list</move>'
+  new: 'You chose {move}. Forcing replies to test: {forcing}. For each of your pieces the opponent attacks, count
+    its defenders, including queens and bishops on long diagonals and rooks along ranks. If taking it loses material
+    for the opponent, it is NOT a threat: do not change your move to defend it. Change your move only if a listed
+    reply really wins material or mates. Reply with <move>final move</move> and <check>the threat you tested and
+    why it is or is not real</check>.'
+  why: The safety check replaced Bd1 (step 1), h4 (step 4, twice) and Qe7 (step 6) with passive defences of pieces
+    that were guarded or not truly threatened. It also replaced Rb7 with Qxd7 (step 7).
+- date: '2026-11-27'
+  drill: 1/4
+  key: example_budget
+  old: 400
+  new: 320
+  why: 'reverted example_budget to 320: first transfer scores fell from 0.5 (before the change from drill phase
+    3) to 0.375'
+- date: '2026-11-27'
+  drill: recall fix
+  key: match_slots
+  old: 1
+  new: 2
+  why: 'recall 0/4 in drill 1/4: the lesson''s entry was not in the prompt; two reserved places, ranked by source
+    and specificity'
+- date: '2026-11-27'
+  drill: 2/28
+  key: prompts.safety_check
+  old: 'You chose {move}. Forcing replies to test: {forcing}. For each of your pieces the opponent attacks, count
+    its defenders, including queens and bishops on long diagonals and rooks along ranks. If taking it loses material
+    for the opponent, it is NOT a threat: do not change your move to defend it. Change your move only if a listed
+    reply really wins material or mates. Reply with <move>final move</move> and <check>the threat you tested and
+    why it is or is not real</check>.'
+  new: 'You chose {move}. Forcing replies to test: {forcing}. For each of your pieces the opponent attacks, count
+    its defenders, including queens and bishops on long diagonals and rooks along ranks. If taking it loses material
+    for the opponent, it is NOT a threat: do not change your move to defend it. Change your move only if a listed
+    reply really wins material or mates. Reply with <move>final move</move> and <check>the threat you tested and
+    why it is or is not real</check>.'
+  why: 'kept: first transfer scores [0.625, 0.25] before, [0.5, 0.5] after'
+- date: '2026-11-27'
+  drill: 14/166
+  key: example_min_similarity
+  old: 0.6
+  new: 0.7
+  why: Test 2 was shown P34@m107 (0.669), a rook ending, for a king-and-pawn against rook position. Test 3 was shown
+    P72@m112 (0.669) the other way round. Both were misleading. The useful examples in tests 1, 4, 5, 6, 7 and 8
+    were all at 0.80 or above.
+- date: '2026-11-28'
+  drill: 15/48
+  key: example_min_similarity
+  old: 0.7
+  new: 0.75
+  why: Tests 1 and 2 were each shown only the other drill position's example, at 0.717, with a note about a different
+    problem. Test 4's 0.9 example from the same idea was kept.
+- date: '2026-11-28'
+  drill: 16/19
+  key: example_min_similarity
+  old: 0.7
+  new: 0.6
+  why: 'reverted example_min_similarity to 0.6: first transfer scores fell from 0.675 (before the change from drill
+    14/166) to 0.607'
+- date: '2026-11-28'
+  drill: 17/28
+  key: example_min_similarity
+  old: 0.75
+  new: 0.75
+  why: 'kept: first transfer scores [0.6, 0.5] before, [0.714, 0.667] after'
+watch: []

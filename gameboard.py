@@ -4,16 +4,15 @@ Code computes what it can with python-chess (never the engine); Claude does the 
 import os, re
 import chess
 import yaml
-import features, match, memory, phase as phases, retrieval
+import examples, features, guard, match, memory, outcomes, phase as phases, proof, retrieval, safety, targets, twice
 
 EFFORT = {"opening": "low", "middlegame": "medium", "endgame": "high"}
-REPLY_TOKENS = {"opening": 250, "middlegame": 600, "endgame": 600}   # what the reply should stay under
 PROMPT_TOKENS = 4000          # the move prompt stays under this (4 characters per token)
 RECENT_MOVES = 15             # moves of history shown
 PLAN_STALL = 6                # a plan active this many moves with no switch is flagged as stalled
 MAX_LISTED = 8                # most moves listed per code check
 MAX_NOTES = 5                 # commitments and watchlist entries kept
-TAG = re.compile(r"<(scan|veto|imbalances|plan|patterns|candidates|state|cited|move)>(.*?)</\1>", re.S | re.I)
+TAG = re.compile(r"<(scan|veto|imbalances|plan|patterns|candidates|state|cited|reason|move)>(.*?)</\1>", re.S | re.I)
 ASSESSMENT = re.compile(r"<assessment\b([^>]*)/?>", re.I)
 ATTR = re.compile(r'(\w+)\s*=\s*"([^"]*)"')
 IMBALANCE_LINE = re.compile(r"(" + "|".join(memory.IMBALANCES) + r")\D*?([+-]?\d)\D+?([+-]?\d)\s*[:,-]?\s*(.*)", re.I)
@@ -22,7 +21,7 @@ IDS = re.compile(r"\b([A-Z]{1,2}\d{2,3})\b")
 def new_state(i, color):
     return dict(game=i, color="white" if color == chess.WHITE else "black", move=0, phase="opening",
                 imbalances=dict(me={d: 0 for d in memory.IMBALANCES}, them={d: 0 for d in memory.IMBALANCES}),
-                active_plan=None, commitments=[], watchlist=[], assessments=[], phase_history=[])
+                active_plan=None, commitments=[], watchlist=[], assessments=[], phase_history=[], target=None)
 
 # --- parsing Claude's reply ----------------------------------------------------------------------------------
 
@@ -67,10 +66,12 @@ def parse_notes(text):   # <state>commitments: a; b | watchlist: c; d</state>
     return found
 
 class GameBoard:
-    def __init__(self, i, color, retriever=None, resume=False):
+    def __init__(self, i, color, retriever=None, resume=False, memory_on=None):
         self.i, self.color = i, color
+        self.memory_on = match.MEMORY if memory_on is None else memory_on   # False = a control game: no entries, no examples
         self.retriever = retriever or retrieval.Retriever()
         self.state = new_state(i, color)
+        self.lessons = None   # the game whose lesson log (lessons.py) gets a record per move; set by match.play_game for a real game
         if resume and os.path.exists(self.state_path()):
             with open(self.state_path(), encoding="utf-8") as f:
                 self.state = yaml.safe_load(f) or self.state
@@ -136,7 +137,21 @@ class GameBoard:
                 for a in s["assessments"]))
         return "\n".join(lines)
 
-    def prompt(self, board, sig, packed):
+    def knowledge(self, board, sig, exclude_exact=False):
+        """What memory adds to a move prompt: (retrieval result, similar examples). A control game gets neither."""
+        if not self.memory_on:
+            return dict(packed=[], tokens=0, top=[], from_cache=False, crowded=[]), []
+        result = self.retriever.retrieve(sig)
+        for line in retrieval.log_lines(result, sig):
+            match.log_file(line)
+        shown = examples.similar(self.retriever.memory, board, exclude_exact=exclude_exact)
+        if shown:
+            match.log_file("[examples] " + ", ".join(examples.label(shown)))
+        return result, shown
+
+    def prompt(self, board, sig, packed, shown=(), slot=(), ahead=""):
+        """slot: the ids holding a reserved place - each gets a lesson check line (guard.request) if it is in packed.
+        ahead: the lookahead section (outcomes.block), or nothing."""
         legal = [board.san(m) for m in board.legal_moves]
         start = max(0, len(board.move_stack) - 2 * RECENT_MOVES)   # the last 15 moves, numbered from the real position
         before = board.root()
@@ -148,48 +163,158 @@ class GameBoard:
                   ("candidates that leave one of my pieces attacked and undefended (veto unless they win more)", self.vetoed(board)),
                   ("captures that change the phase (compare the imbalances after the trade)", self.transitions(board))]
         ph = sig["phase"]
-        return (f"You are playing {color} against Stockfish at skill {match.STOCKFISH_SKILL}. It is strong but makes small "
+        return (f"You are playing {color} against Stockfish at {match.opponent()}. It is strong but makes small "
                 "inaccuracies; look to punish them.\n\n"
                 f"Last moves: {recent or '(game start)'}\n"
                 f"Board (uppercase = White, lowercase = Black):\n{board}\nFEN: {board.fen()}\n"
                 f"Legal moves: {', '.join(legal)}\n\n"
-                f"GAME STATE (move {board.fullmove_number}, {ph}: {sig['phase_reason']})\n{self.state_block(board)}\n\n"
+                f"GAME STATE (move {board.fullmove_number}, {ph}: {sig['phase_reason']})\n{self.state_block(board)}\n"
+                f"{material_line(board, self.color)}\n\n"
                 "CODE CHECKS (python-chess, no engine):\n" + "\n".join(f"- {name}: {', '.join(items) or 'none'}" for name, items in checks)
                 + "\n\nKNOWLEDGE for this position (apply in this order: opportunities, invariant veto, transition, plan, patterns):\n"
                 + ("\n".join(memory.render(l) for l in packed) or "(none)") + "\n\n"
-                + PHASE_NOTES[ph] + "\n\n" + ANSWER.format(limit=REPLY_TOKENS[ph]))
+                + examples.block(shown) + ahead
+                + PHASE_NOTES[ph] + "\n\n" + ANSWER
+                + guard.request([x for x in slot if x in {l["id"] for l in packed}]))
+
+    def look_ahead(self, board):
+        """Where each legal move leads, judged by the labelled stored positions (outcomes.py): the moves to show, or None
+        when the lookahead is off, in a control game, or when it has nothing to say. Never stops a move."""
+        if not outcomes.ENABLED or not self.memory_on:
+            return None
+        try:
+            found = outcomes.lookahead(board, self.color, self.retriever.leaves)
+        except Exception as e:   # a hint must never cost a move
+            match.log_file(f"[lookahead] failed: {type(e).__name__}: {e}")
+            return None
+        found["target"] = self.target_plan(board)
+        if found["toward"] or found["away"]:
+            match.log_file("[lookahead] " + "; ".join(f"{part}: " + ", ".join(f"{m['san']} ({m['score']}, {m['n']} near, {m['source']}, like {m['like']})" for m in found[part])
+                                                    for part in ("toward", "away") if found[part]))
+        return found
+
+    def target_plan(self, board):
+        """The target lines for this move (targets.py), or None. A target Claude accepted is kept in the state and checked
+        against the board every move: its steps left are shown again, and it is dropped when it is reached, can no longer
+        be reached, or has not come closer for targets.STALL moves. Without one, the nearest target is proposed."""
+        if not targets.ENABLED:
+            return None
+        kept, note = targets.follow(self.state.get("target"), board, self.color)
+        if note:
+            match.log_file(f"[target] {note}")
+        self.state["target"] = kept
+        self.target_event = note
+        if kept:
+            steps = targets.steps(targets.kind(board, self.color), kept["kind"]) or []
+            move = targets.search(board, self.color, kept["kind"])[0]
+            return dict(type=kept["type"], kind=kept["kind"], record=kept["record"], steps=steps, move=move, entry=kept.get("entry"), kept=True)
+        found = targets.plan(board, self.color, self.retriever.leaves)
+        if found:
+            match.log_file(f"[target] proposed: {found['type']} ({found['record']}); steps: {'; '.join(found['steps'])}; first move: {found['move']}")
+        return found
+
+    def accept_target(self, shown, reply):
+        """Claude's <target>accept</target> under a proposed target puts it into the state (and the commitments), so it is
+        carried across moves. Returns what the move row records."""
+        if not shown:
+            return dict(target=None, target_event=getattr(self, "target_event", "") or None)
+        said = re.search(r"<target>\s*(\w+)", reply or "", re.I)
+        accepted = bool(said and said.group(1).lower() == "accept")
+        if accepted and not shown.get("kept"):
+            self.state["target"] = dict(kind=shown["kind"], type=shown["type"], record=shown["record"], entry=shown.get("entry"),
+                                        left=len(shown["steps"]), best=len(shown["steps"]), stalled=0)
+            self.state["commitments"] = (self.state["commitments"] + [f"target: {shown['type']}"])[-MAX_NOTES:]
+            match.log_file(f"[target] accepted: {shown['type']}")
+        return dict(target=dict(type=shown["type"], steps=len(shown["steps"]), move=shown["move"], kept=bool(shown.get("kept")), accepted=accepted),
+                    target_event=getattr(self, "target_event", "") or None)
 
     # --- one move -------------------------------------------------------------------------------------------
     def choose_move(self, board, tries=3):
         """Ask Claude for a move; returns (move or None, info for moves_<i>.jsonl)."""
         sig = features.signature(board, self.color)
         self.note_phase(board, sig)
-        result = self.retriever.retrieve(sig)
-        for line in retrieval.log_lines(result, sig):
-            match.log_file(line)
-        prompt = self.prompt(board, sig, result["packed"])
+        result, shown = self.knowledge(board, sig)
+        ahead = self.look_ahead(board)
+        target = (ahead or {}).get("target")
+        prompt = self.prompt(board, sig, result["packed"], shown, result.get("slot") or (), outcomes.block(ahead, targets.block(target)))
+        if target and not target.get("kept"):
+            prompt += "\n<target>accept, to keep the target above as your plan across the next moves; or decline</target>"
         prompt_tokens = memory.estimate_tokens(prompt)
         legal = [board.san(m) for m in board.legal_moves]
         spent = dict(seconds=0.0, tokens_in=0, tokens_out=0, cost=0.0)
         for attempt in range(1, tries + 1):
-            match.log(f"\n--- Move {board.fullmove_number}, attempt {attempt} ({sig['phase']}, effort {EFFORT[sig['phase']]}, "
+            match.log(f"\n--- Move {board.fullmove_number}, attempt {attempt} ({sig['phase']}, effort {match.move_effort(EFFORT[sig['phase']])}, "
                       f"prompt ~{prompt_tokens} tokens) ---")
-            reply = match.ask_claude(prompt, effort=EFFORT[sig["phase"]])
+            reply = match.ask_move(prompt, effort=EFFORT[sig["phase"]])
             spent = {k: spent[k] + match.last_call.get(k, 0) for k in spent}
             match.log(reply)
             san = reply_move(reply, legal)
             if san:
+                settled = None
+                if twice.live(sig["phase"]):   # the same question once more; two different moves are settled before anything else looks at the move
+                    try:
+                        settled = twice.settle(board, prompt, reply, san, legal, EFFORT[sig["phase"]], reply_move)
+                    except Exception as e:   # the second question must never cost a move
+                        match.log_file(f"[twice] failed: {type(e).__name__}: {e}")
+                    if settled:
+                        spent = {k: spent[k] + settled["spent"].get(k, 0) for k in spent}
+                        san, reply = settled["final"], settled["reply"]
                 parsed = parse_reply(reply)
                 self.update(board, parsed)
-                shown = {l["id"] for l in result["packed"]}
-                cited = [x for x in dict.fromkeys(IDS.findall(parsed.get("cited", "") + " " + parsed.get("patterns", ""))) if x in shown]
+                ids = {l["id"] for l in result["packed"]}
+                cited = [x for x in dict.fromkeys(IDS.findall(parsed.get("cited", "") + " " + parsed.get("patterns", ""))) if x in ids]
                 a = parsed.get("assessment") or {}
                 plan = self.state.get("active_plan")
-                info = dict(phase=sig["phase"], effort=EFFORT[sig["phase"]], attempts=attempt, prompt_tokens=prompt_tokens,
+                checked = None
+                lesson = guard.checks(board, reply, result.get("slot"), san, code=result.get("trigger_code"))   # one outcome per reserved entry; never blocks the move
+                bad = guard.refuted(self.retriever.memory, board) if self.memory_on else {}
+                vetoed = guard.veto(board, san, bad)   # a move already refuted here or in a similar position goes back once
+                if vetoed["fired"]:
+                    spent = {k: spent[k] + match.last_call.get(k, 0) for k in spent}
+                    san = vetoed["final"]
+                if match.SAFETY_CHECK:   # the opponent's forcing replies to the chosen move; Claude keeps or changes it
+                    checked = safety.check(board, san, effort="low", avoid=tuple(bad))
+                    spent = {k: spent[k] + (match.last_call.get(k, 0) if checked["asked"] else 0) for k in spent}
+                    san = checked["final"]
+                proved = None
+                if proof.live(sig["phase"]):   # the move must hold against every reply: Claude is asked only about a threat code has proven
+                    try:
+                        proved = proof.check(board, san, reply)
+                    except Exception as e:   # the check must never cost a move
+                        match.log_file(f"[proof] failed: {type(e).__name__}: {e}")
+                    if proved and proved["fired"]:
+                        spent = {k: spent[k] + match.last_call.get(k, 0) for k in spent}
+                        san = proved["final"]
+                info = dict(phase=sig["phase"], effort=match.move_effort(EFFORT[sig["phase"]]), attempts=attempt, prompt_tokens=prompt_tokens,
                             retrieved=[l["id"] for l in result["packed"]], cited=cited, self_eval=a.get("eval"),
-                            trend=a.get("trend"), why=a.get("why"), plan=plan["id"] if plan else None, **spent)
-                if spent["tokens_out"] > REPLY_TOKENS[sig["phase"]]:
-                    match.log_file(f"[budget] reply used {spent['tokens_out']} output tokens (aim: {REPLY_TOKENS[sig['phase']]})")
+                            trend=a.get("trend"), why=a.get("why"), reason=parsed.get("reason") or None, plan=plan["id"] if plan else None,
+                            crowded=result.get("crowded") or [], missed_matches=result.get("missed_matches") or [],
+                            slot=result.get("slot") or [], slot_source=result.get("slot_source") or {}, slot_lesson=result.get("slot_lesson") or [], core_added=result.get("core_added") or [], trigger_code=result.get("trigger_code") or {},
+                            neighbours=[f"{n['id']}@g{n['game']}m{n['move']}:{n['score']}" for n in result.get("neighbours") or []], evicted=result.get("evicted") or [],
+                            examples=examples.label(shown),
+                            example_moves=[dict(played=x["played"], right=x["right"]) for x in shown],
+                            lesson_checks=lesson, **guard.veto_fields(vetoed), **outcomes.fields(ahead, san), **self.accept_target(target, reply), memory=self.memory_on, **spent)
+                if settled:
+                    info.update(twice.fields(settled))
+                if proved:
+                    info.update(proof.fields(proved))
+                elif proof.SHADOW and not proof.live(sig["phase"]):   # logged only: nothing above this line depends on it
+                    try:
+                        info.update(proof.shadow(board, san, reply))
+                        if info.get("proof_shadow_fired"):
+                            match.log_file(f"[proof shadow] {san}: {info['proof_shadow_threat']} (not shown to Claude)")
+                    except Exception as e:   # the shadow check must never cost a move
+                        match.log_file(f"[proof shadow] failed: {type(e).__name__}: {e}")
+                if checked:
+                    info.update(first_move=checked["first"], safety_changed=checked["changed"], safety_forcing=checked["forcing"],
+                                safety_asked=checked["asked"], safety_danger=checked["danger"])
+                match.log_file(f"[reason] {info['reason'] or '(none given)'}")
+                if self.lessons is not None:
+                    try:
+                        import lessons
+                        lessons.record(self.lessons, board, san, sig, result, info, self.retriever.leaves if self.memory_on else ())
+                    except Exception as e:   # the log must never cost a move
+                        match.log_file(f"[lessons] failed: {type(e).__name__}: {e}")
                 self.save_state()
                 return board.parse_san(san), info
             if reply == match.TIMED_OUT:
@@ -229,13 +354,21 @@ class GameBoard:
         if a:
             s["assessments"] = (s["assessments"] + [dict(move=board.fullmove_number, **a)])[-5:]
 
+def material_line(board, me):
+    """The material count by code (pawn 1, knight and bishop 3, rook 5, queen 9), so it is not counted by hand."""
+    total = {c: features.material_value(board, c) for c in (chess.WHITE, chess.BLACK)}
+    diff = total[me] - total[not me]
+    queens = [name for c, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")) if board.pieces(chess.QUEEN, c)]
+    return (f"material by code (pawn = 1): White {total[chess.WHITE]}, Black {total[chess.BLACK]} - you are "
+            f"{'level' if diff == 0 else format(diff, '+d')}" + (f"; only {queens[0]} has a queen" if len(queens) == 1 else ""))
+
 PHASE_NOTES = {
     "opening": "OPENING: develop, fight for the centre, castle; no early material grabs; do not move a piece twice without a reason.",
     "middlegame": "MIDDLEGAME: follow or switch the plan; check every enemy forcing move; trade only when the imbalances favour you.",
     "endgame": "ENDGAME: activate the king; create, push or stop passed pawns; count tempi; rooks behind passed pawns.",
 }
 
-ANSWER = """Answer in this format, short (stay under {limit} tokens). Only <move> is required.
+ANSWER = """Answer in this format. Only <move> is required.
 <scan>opportunities from the opponent's last move, or none</scan>
 <veto>candidates rejected by invariants, or none</veto>
 <imbalances>only the dimensions that changed, one per line: king_safety me +1 them -1: reason</imbalances>
@@ -243,6 +376,7 @@ ANSWER = """Answer in this format, short (stay under {limit} tokens). Only <move
 <patterns>ids used, and how (exploit or defend)</patterns>
 <candidates>2-3 moves, each with the opponent's best reply</candidates>
 <state>commitments: ...; ... | watchlist: ...; ...</state>
-<assessment eval="+0.5" trend="better|same|worse" why="one short reason"/>
+<assessment eval="+0.5" trend="better|same|worse" why="reason"/> (eval: in pawns, from your own side; + means you are better)
 <cited>ids of the knowledge entries you used</cited>
+<reason>why this move: what it does, what you rejected and why, and what position or ending it heads for</reason>
 <move>SAN from the legal moves list</move>"""

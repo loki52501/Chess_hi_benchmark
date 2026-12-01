@@ -4,6 +4,10 @@ import chess, chess.engine, chess.pgn, subprocess, shutil, re, datetime, os, jso
 STOCKFISH = (os.environ.get("STOCKFISH") or shutil.which("stockfish")
              or r"E:\apps\stockfish-windows-x86-64-avx2\stockfish\stockfish-windows-x86-64-avx2.exe")
 STOCKFISH_SKILL = 10                        # 0 (weakest) .. 20 (strongest)
+STOCKFISH_ELO = None                        # the rating ladder: Stockfish plays at this UCI_Elo (UCI_LimitStrength); None = the Skill Level above
+ELO_MIN, ELO_MAX = 1320, 3190               # what Stockfish's UCI_Elo accepts
+STOCKFISH_MOVE_TIME = 1.0                   # seconds per Stockfish move. UCI_Elo is calibrated at about 60s+0.6s a game, so at 0.1 s
+                                            # every level would play below its label
 CLAUDE_COLOR = chess.WHITE                  # chess.WHITE or chess.BLACK
 CLAUDE = shutil.which("claude")             # path to the Claude Code CLI
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-opus-5-5")   # or sonnet / opus / haiku, or another full id
@@ -12,9 +16,24 @@ CLAUDE_TIMEOUT = 300                        # seconds per answer; slower = attem
 TIMED_OUT = "(no answer - timed out)"       # what ask_claude returns when Claude Code took too long
 GAMES_DIR = "games"                         # game_<i>.log (moves), game_<i>.pgn and claude_<i>.log (thinking) go here
 PROTOCOL = os.environ.get("PROTOCOL", "full")   # "full": GameBoard + knowledge (gameboard.py); "basic": the plain prompt below
+MEMORY = True                               # False = a control game: no retrieved entries and no examples in any prompt
+SAFETY_CHECK = True                         # after choosing a move Claude is shown the opponent's forcing replies (safety.py)
+PHASE = 3                                   # the experiment phase new games are played in (see PHASES)
+PHASES = {1: "phase 1", 2: "phase 2: safety check",
+          3: "phase 3: guarded safety check, matched-entry slot, reworded examples",
+          "ladder": "ladder (phase 3 code)"}   # the rating ladder is its own phase: its metrics never mix with the skill-10 phases
+
+def phase():   # the phase a game played now belongs to
+    return "ladder" if STOCKFISH_ELO else PHASE
 claude_log = None                           # Claude's thinking for the current game (opened in play_game)
 models_used = set()                         # exact model ids Claude Code reported in this game
 last_call = {}                              # seconds / tokens / cost of the latest ask_claude call
+BIG_GAMES = (51, 52)                        # series games whose move decisions get the larger allowance below (series.run_game)
+BIG_EFFORT = {}                             # game: effort - a big game played at this effort instead of MOVE_BIG's (none now: game 52 is replayed at max)
+MOVE_BIG = dict(effort="max", max_output=128_000, timeout=1800)   # effort max; the output cap (thinking included) at the model's
+                                            # ceiling - a ceiling, never mentioned in a prompt; seconds before an answer is given up
+move_big = None                             # MOVE_BIG while a game of BIG_GAMES is being PLAYED, else None
+output_cap = None                           # the output cap of the call being made (set by ask_move only)
 
 class StopRequested(Exception):
     """games/STOP exists: stop cleanly between moves (the game can be resumed)."""
@@ -43,14 +62,32 @@ def next_game_number():   # 1 + highest existing game_<i>.log
     numbers = [int(m.group(1)) for f in os.listdir(GAMES_DIR) if (m := re.fullmatch(r"game_(\d+)\.log", f))]
     return max(numbers, default=0) + 1
 
+def opponent():   # "Elo 1320" on the ladder, "skill 10" otherwise
+    return f"Elo {STOCKFISH_ELO}" if STOCKFISH_ELO else f"skill {STOCKFISH_SKILL}"
+
+def configure_opponent(engine):   # the opponent's strength: a UCI_Elo level on the ladder, else the skill level
+    if STOCKFISH_ELO:
+        engine.configure({"UCI_LimitStrength": True, "UCI_Elo": max(ELO_MIN, min(ELO_MAX, int(STOCKFISH_ELO)))})
+    else:
+        engine.configure({"Skill Level": STOCKFISH_SKILL})
+
+def opponent_limit():
+    return chess.engine.Limit(time=STOCKFISH_MOVE_TIME)
+
 def save_pgn(i, board, result="*", termination=None):   # "*" = game still in progress
     game = chess.pgn.Game.from_board(board)
-    claude, stockfish = f"Claude ({', '.join(sorted(models_used)) or CLAUDE_MODEL})", f"Stockfish (skill {STOCKFISH_SKILL})"
+    claude, stockfish = f"Claude ({', '.join(sorted(models_used)) or CLAUDE_MODEL})", f"Stockfish ({opponent()})"
     white, black = (claude, stockfish) if CLAUDE_COLOR == chess.WHITE else (stockfish, claude)
     game.headers.update(Event="Claude vs Stockfish", Site="Local", Date=f"{datetime.date.today():%Y.%m.%d}",
                         Round=str(i), White=white, Black=black, Result=result)
     if termination:
         game.headers["Termination"] = termination
+    game.headers["Memory"] = "on" if MEMORY else "off"            # "off" = a control game
+    game.headers["SafetyCheck"] = "on" if SAFETY_CHECK and PROTOCOL == "full" else "off"
+    game.headers["Phase"] = str(phase())
+    if STOCKFISH_ELO:
+        game.headers["StockfishElo"] = str(STOCKFISH_ELO)
+    game.headers["StockfishMoveTime"] = str(STOCKFISH_MOVE_TIME)
     with open(games_file(f"game_{i}.pgn"), "w", encoding="utf-8") as f:
         f.write(str(game) + "\n")
 
@@ -63,8 +100,28 @@ def outcome(result, color=None):   # "win" / "draw" / "loss" from Claude's side,
     return result
 
 def players():   # "Claude [opus] (White) vs Stockfish [skill 10] (Black)"
-    claude, stockfish = f"Claude [{CLAUDE_MODEL}]", f"Stockfish [skill {STOCKFISH_SKILL}]"
+    claude, stockfish = f"Claude [{CLAUDE_MODEL}]", f"Stockfish [{opponent()}]"
     return f"{claude} (White) vs {stockfish} (Black)" if CLAUDE_COLOR == chess.WHITE else f"{stockfish} (White) vs {claude} (Black)"
+
+ARG_LIMIT = 100_000   # bytes: a longer prompt goes to Claude Code on stdin instead of as an argument
+
+def big_allowance(i):   # MOVE_BIG for a game of BIG_GAMES (at the game's own effort when BIG_EFFORT names one), else None
+    return dict(MOVE_BIG, effort=BIG_EFFORT.get(i, MOVE_BIG["effort"])) if i in BIG_GAMES else None
+
+def move_effort(effort):   # the effort a move decision is really asked at
+    return move_big["effort"] if move_big else effort
+
+def ask_move(prompt, effort=None):
+    """A move decision: the move prompt and the move-proof re-ask. As ask_claude, except while a game of BIG_GAMES is
+    played: then at MOVE_BIG's effort, output cap and timeout. The prompt is the same either way."""
+    global output_cap
+    if not move_big:
+        return ask_claude(prompt, effort=effort)
+    output_cap = move_big["max_output"]
+    try:
+        return ask_claude(prompt, timeout=move_big["timeout"], effort=move_big["effort"])
+    finally:
+        output_cap = None
 
 def ask_claude(prompt, timeout=None, effort=None):   # timeout: seconds (default CLAUDE_TIMEOUT); effort: default CLAUDE_EFFORT
     global last_call
@@ -76,10 +133,13 @@ def ask_claude(prompt, timeout=None, effort=None):   # timeout: seconds (default
     log_file(f">>> REQUEST ({datetime.datetime.now():%H:%M:%S})\n{prompt}")
     start = time.time()
     try:
-        result = subprocess.run([CLAUDE, "-p", prompt, "--tools", "", "--model", CLAUDE_MODEL, "--effort", effort,
+        long = len(prompt.encode("utf-8")) > ARG_LIMIT   # one argument may not be longer than ~128 KB on Linux: send it on stdin
+        result = subprocess.run([CLAUDE, "-p"] + ([] if long else [prompt]) + ["--tools", "", "--model", CLAUDE_MODEL, "--effort", effort,
                                  "--output-format", "json",
                                  "--no-session-persistence", "--strict-mcp-config", "--setting-sources", ""],
+                                input=prompt if long else None, stdin=None if long else subprocess.DEVNULL,
                                 capture_output=True, text=True, encoding="utf-8", timeout=timeout,
+                                env=dict(os.environ, CLAUDE_CODE_MAX_OUTPUT_TOKENS=str(output_cap)) if output_cap else None,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))  # no pop-up console on Windows
     except subprocess.TimeoutExpired:   # Claude Code is killed and this attempt counts as failed
         log_file(f"<<< RESPONSE: none, timed out after {timeout}s")
@@ -152,7 +212,7 @@ def play_game(on_move=lambda board: None, i=None, resume=False, start_fen=None, 
     ({"commitments": [...], "watchlist": [...]}). on_move is called after every move (used by the GUI)."""
     global claude_log
     engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH)
-    engine.configure({"Skill Level": STOCKFISH_SKILL})
+    configure_opponent(engine)
     files = []   # closed in finally, also when the game is stopped with Ctrl+C
     try:
         board = chess.Board(start_fen) if start_fen else chess.Board()
@@ -177,8 +237,17 @@ def play_game(on_move=lambda board: None, i=None, resume=False, start_fen=None, 
             gb = gameboard.GameBoard(i, CLAUDE_COLOR, resume=bool(earlier))
             for key, values in (notes or {}).items():
                 gb.state[key] = list(values)
+            if not start_fen:   # a real game, not a drill: its lesson log
+                try:
+                    import lessons
+                    lessons.start(i)
+                    gb.lessons = i
+                except Exception as e:
+                    log_file(f"[lessons] failed: {type(e).__name__}: {e}")
         header = (f"Game {i} - {datetime.datetime.now():%Y-%m-%d %H:%M} - "
-                  f"{players()}" + (f" - resumed after {len(earlier)} half-moves" if earlier else ""))
+                  f"{players()}" + (f" - resumed after {len(earlier)} half-moves" if earlier else "")
+                  + (f" - {PHASES[phase()]}" if PROTOCOL == "full" else "") + ("" if SAFETY_CHECK else " (safety check off)")
+                  + ("" if MEMORY else " - CONTROL GAME: no memory"))
         game_log.write(header + "\n\n")
         log(f"===== {header} =====")
 
@@ -200,7 +269,7 @@ def play_game(on_move=lambda board: None, i=None, resume=False, start_fen=None, 
                     moves_log.flush()
                 if move is None: result, reason = "0-1" if CLAUDE_COLOR == chess.WHITE else "1-0", "Claude forfeits: no legal move"; break
             else:
-                player, move = "Stockfish", engine.play(board, chess.engine.Limit(time=0.1)).move
+                player, move = "Stockfish", engine.play(board, opponent_limit()).move
             san = board.san(move)
             log(f">> {player} plays {san}")
             game_log.write(f"{board.fullmove_number}.{'' if board.turn == chess.WHITE else '..'} {san}  ({player})\n")
@@ -213,7 +282,7 @@ def play_game(on_move=lambda board: None, i=None, resume=False, start_fen=None, 
         save_pgn(i, board, result, reason)
         summary = (f"\nResult: {result}{f' ({reason})' if reason else ''}\n"
                    f"Claude model: {', '.join(sorted(models_used)) or CLAUDE_MODEL}\n"
-                   f"Stockfish skill: {STOCKFISH_SKILL}\n\n"
+                   f"Stockfish: {opponent()}, {STOCKFISH_MOVE_TIME} s per move\n\n"
                    f"{board}\n\nPGN: {board.root().variation_san(board.move_stack)}")
         log(summary)
         game_log.write(summary + "\n")

@@ -78,3 +78,36 @@ def test_tool_tree_diff_rollback_validate(seed, tmp_path):
     assert memory_tool.main(["validate", str(a)]).startswith("OK")
     aside = memory_tool.rollback(str(a), str(b))
     assert os.path.isdir(aside) and memory.find(memory.load(str(b)), "P03")   # b is now a's content again
+
+# --- an entry is an idea, not a move order ----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("field, value, found", [
+    ("how_to_use", "play Nf5 and then take on the outpost", "Nf5"),
+    ("applies_when", "at move 14 the knight is still at home", "move 14"),
+    ("goal", "win a pawn with 14.Nxc6 bxc6", "14.Nxc6"),
+    ("steps", ["guard the outpost", "answer ...Qb6+ with the king step"], "...Qb6"),
+    ("check", "can I castle with O-O before the centre opens?", "O-O"),
+    ("on_fail", "push the passer and promote with e8=Q", "e8=Q"),
+    ("exploit", "open the file with exd6", "exd6"),
+    ("defend", "meet the check Bb4+ by blocking", "Bb4+"),
+])
+def test_rule_fields_reject_moves_and_move_numbers(seed, field, value, found):
+    memory.find(seed, "P02")[field] = value
+    bad = memory.problems(seed)
+    assert len(bad) == 1 and f"entry P02: {field} names concrete moves or move numbers" in bad[0] and found in bad[0]
+    assert "put this game's moves in an example" in bad[0]
+
+def test_a_pattern_s_how_to_use_mapping_is_checked_too(seed):
+    memory.find(seed, "PT03")["how_to_use"] = dict(exploit="attack the pinned piece with Bg5", defend="unpin before it is attacked again")
+    assert any("entry PT03: how_to_use names concrete moves or move numbers (Bg5)" in p for p in memory.problems(seed))
+
+def test_ideas_pass_and_moves_are_allowed_in_examples_and_non_rule_fields(seed):
+    e = memory.find(seed, "P02")
+    e.update(how_to_use="when a break opens a line on an x-rayed queen, follow up with a forcing capture by the masking piece",
+             steps=["1. put rooks behind the break pawn", "2. push it once the b-pawn is guarded", "in 3 moves or fewer"],
+             goal="open the a-file and the long diagonal; the Kings stay apart")
+    e["examples"] = [dict(game=2, move=14, fen="r3rbk1/pppq2pp/1np1bp2/4p3/P3P1PN/3PBQ1P/1PPN1P2/R3K2R b KQ - 6 14", side="mine",
+                          note="14...Nc8 15.Qg3 Ne7 guards f5; after 16.Nf5 the claim opponent_best_reply was verified")]
+    e["deviations"] = ["game 2: 9...Bf8 was passive; 9...Bb4+ 10.Bd2 a5 keeps the bishop active"]     # not a rule field
+    assert memory.problems(seed) == []
+    assert memory.move_order("castle early; trade the Bishops; R and N against two pawns") == []

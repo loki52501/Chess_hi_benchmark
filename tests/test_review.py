@@ -211,3 +211,55 @@ def test_segments():
 
 def test_only_legal_move_is_never_great():
     assert review.classify(0, True, 0, 0, win_best=90, win_second=None) == "Best"
+
+@needs_stockfish
+def test_review_keeps_the_punishment_line_and_the_top_3_for_a_blunder():
+    miss, great = review_one_move(HANGING_QUEEN, "Rd3"), review_one_move(HANGING_QUEEN, "Rxd5")
+    assert miss["cls"] in ("Miss", "Blunder", "Mistake") and miss["line_after"].startswith("30. Rd3 Qxd3")   # what followed the move played
+    if miss["cls"] in ("Mistake", "Blunder"):
+        assert [t["san"] for t in miss["top3"]][0] == "Rxd5" and miss["top3"][0]["line"].startswith("30. Rxd5")
+    assert great["line_after"].startswith("30. Rxd5") and "top3" not in great                                # only for Mistakes and Blunders
+
+@needs_stockfish
+def test_top_lines_gives_win_percent_and_lines():
+    engine = chess.engine.SimpleEngine.popen_uci(match.STOCKFISH)
+    try:
+        top = review.top_lines(engine, chess.Board(HANGING_QUEEN))
+    finally:
+        engine.quit()
+    assert len(top) == 3 and top[0]["san"] == "Rxd5" and top[0]["win"] > top[1]["win"] and top[0]["line"].startswith("30. Rxd5")
+
+@needs_stockfish
+def test_review_says_whether_a_safety_check_change_was_better():
+    game = chess.pgn.Game(headers={"White": "Claude (test)", "Black": "Stockfish (test)"})
+    board = chess.Board(HANGING_QUEEN)
+    game.setup(board)
+    game.add_variation(board.parse_san("Rxd5"))
+    engine = chess.engine.SimpleEngine.popen_uci(match.STOCKFISH)
+    try:
+        review.REVIEW_DEPTH, depth = 10, review.REVIEW_DEPTH
+        better = review.review_pgn(game, engine, {1: dict(first_move="Rd3", safety_changed=True)})[0]   # the check turned Rd3 into Rxd5
+        same = review.review_pgn(game, engine, {1: dict(first_move="Rxd5", safety_changed=False)})[0]
+    finally:
+        review.REVIEW_DEPTH = depth
+        engine.quit()
+    assert better["first_move"] == "Rd3" and better["safety_better"] is True and better["first_move_win"] < better["win_after"]
+    assert "first_move" not in same and "safety_better" not in same
+
+def test_evaluations_given_from_the_other_side_in_a_game_as_black_are_turned_and_mixed_ones_left_out():
+    def game(own, black=True):   # the engine, from Claude's side: +2, +3, -2, -3, +2
+        rows = claude_rows([50] * 5, ["same"] * 5, evals=[200, 300, -200, -300, 200])
+        for n, (r, e) in enumerate(zip(rows, own)):
+            r["self_eval"], r["ply"] = e, 2 * n + (2 if black else 1)
+        return review.calibration(rows)
+    own = game([2.0, 3.0, -2.0, -3.0, 2.0])
+    assert own["eval_sign"] == "own side" and own["mae"] == 0 and own["correlation"] > 0.99
+    flipped = game([-2.0, -3.0, 2.0, 3.0, -2.0])                    # every sign the other way round: White's view
+    assert flipped["eval_sign"] == "flipped" and flipped["mae"] == 0 and flipped["correlation"] > 0.99
+    mixed = game([2.0, 3.0, 2.0, 3.0, -2.0])                        # 2 of 5 as the review, 3 against: neither side has 75%
+    assert mixed["eval_sign"] == "mixed" and mixed["mae"] is None and mixed["correlation"] is None and mixed["moves_with_eval"] == 5
+    white = game([-2.0, -3.0, 2.0, 3.0, -2.0], black=False)         # as White there is no second reading: wrong stays wrong
+    assert white["eval_sign"] == "own side" and white["mae"] == pytest.approx(4.8) and white["correlation"] < -0.99
+    few = game([-2.0, 0.1, 0.2, 0.0, 0.1])                          # one clear pair only: too few to judge, read as given
+    assert few["eval_sign"] == "own side"
+    assert review.eval_sign([(1.0, 2.0)] * 3 + [(-1.0, 2.0)], black=True) == 1 and review.eval_sign([(1.0, 2.0)] + [(-1.0, 2.0)] * 3, black=True) == -1

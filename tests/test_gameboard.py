@@ -129,3 +129,34 @@ def test_full_game_with_fake_claude(tmp_path, monkeypatch):
     assert len(lines) == (len(list(game.mainline_moves())) + 1) // 2
     assert {"ply", "phase", "retrieved", "cited", "self_eval", "trend", "why", "plan", "prompt_tokens"} <= set(lines[0])
     assert (tmp_path / "state_1.yaml").exists()
+
+def test_the_assessment_is_read_when_the_note_about_the_eval_or_other_text_follows_the_tag():
+    import gameboard
+    note = "(eval: in pawns, from your own side; + means you are better)"
+    assert note in gameboard.ANSWER
+    for tail in (" " + note, " (eval: in pawns, from my own side)", " - I am a pawn up", "\n" + note):
+        reply = f'<plan>keep</plan>\n<assessment eval="-1.3" trend="worse" why="pawn down"/>{tail}\n<cited>I01</cited>\n<move>Nf3</move>'
+        parsed = gameboard.parse_reply(reply)
+        assert parsed["assessment"] == dict(eval=-1.3, trend="worse", why="pawn down") and parsed["cited"] == "I01"
+        assert gameboard.reply_move(reply, ["Nf3", "e4"]) == "Nf3"
+    inside = gameboard.parse_reply('<assessment eval="+0.5 (pawns, my side)" trend="same" why="x"/><move>e4</move>')   # the note copied INTO the value: no number is read, nothing else breaks
+    assert inside["assessment"]["eval"] is None and inside["assessment"]["trend"] == "same" and inside["move"] == "e4"
+
+def test_the_reason_for_a_move_is_asked_for_and_logged_but_not_required(monkeypatch, tmp_path):
+    import retrieval
+    monkeypatch.setattr(match, "GAMES_DIR", str(tmp_path))
+    logged = []
+    monkeypatch.setattr(match, "log_file", lambda text: logged.append(text))
+    monkeypatch.setattr(match, "log", lambda *a, **k: None)
+    board = chess.Board()
+    answers = iter(["<reason>takes the centre; d4 was rejected as it allows the Slav; heads for an open game</reason><move>e4</move>", "<move>e4</move>"])
+    prompts = []
+    monkeypatch.setattr(match, "ask_claude", lambda prompt, **k: prompts.append(prompt) or next(answers))
+    for want in ("takes the centre; d4 was rejected as it allows the Slav; heads for an open game", None):
+        gb = gameboard.GameBoard(1, chess.WHITE, memory_on=False)
+        gb.save_state = lambda: None
+        move, info = gb.choose_move(board)
+        assert board.san(move) == "e4" and info["reason"] == want
+    assert prompts[0].rstrip().endswith("<reason>why this move: what it does, what you rejected and why, and what position or ending it heads for</reason>\n<move>SAN from the legal moves list</move>")
+    assert "Only <move> is required." in prompts[0]
+    assert "[reason] takes the centre; d4 was rejected as it allows the Slav; heads for an open game" in logged and "[reason] (none given)" in logged

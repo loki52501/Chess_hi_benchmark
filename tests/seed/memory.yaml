@@ -1,0 +1,518 @@
+schema_version: 1
+changelog:
+- date: '2026-11-25'
+  schema_version: 1
+  change: seeded with general chess knowledge (no game-specific entries, no opening lines)
+
+# The class tree. Every class has a parent chain ending at Concept, at most 4 levels deep.
+# defaults: fields every entry of the class (and its children) inherits. Claude may reshape this tree.
+classes:
+  Concept:
+    parent: null
+    description: anything Claude knows about chess
+    fields: [id, name, phase, applies_when, how_to_use, index, stats, examples, cost_tokens]
+  Invariant:
+    parent: Concept
+    priority: veto
+    max: 8
+    description: a safety check every candidate move must pass
+    fields: [check, on_fail]
+  Opportunity:
+    parent: Concept
+    priority: scan
+    max: 4
+    description: something the opponent's last move may have given me
+    fields: [check, exploit]
+  Plan:
+    parent: Concept
+    priority: direct
+    description: a long-term plan that directs the next several moves
+    fields: [goal, steps, abandon_if, imbalances]
+  OpeningPrinciple:
+    parent: Plan
+    description: a general opening principle (not a line)
+  Pattern:
+    parent: Concept
+    priority: advise
+    description: a tactical or positional pattern, used to exploit it or to defend against it
+    fields: [kind, exploit, defend, imbalances]
+  DoubleAttack:
+    parent: Pattern
+    defaults: {kind: tactic}
+    description: one move attacks two targets
+  KnightFork:
+    parent: DoubleAttack
+    description: a knight attacks two valuable pieces at once
+  Pin:
+    parent: Pattern
+    defaults: {kind: tactic}
+    description: a piece cannot move without exposing a more valuable piece behind it
+  BackRank:
+    parent: Pattern
+    defaults: {kind: tactic}
+    description: a king boxed in on its first rank
+  Overload:
+    parent: Pattern
+    defaults: {kind: tactic}
+    description: one defender has two jobs
+  OpeningLine:
+    parent: Concept
+    priority: direct
+    description: an opening Claude has played, from its own side (Claude builds these itself)
+    fields: [moves, ideas, outcome, deviations]
+  EndgameRef:
+    parent: Concept
+    priority: advise
+    description: a reference endgame position with its principle and plan
+    fields: [material_signature, fen, principle, plan]
+
+# The position model: 8 dimensions, each scored -2..+2 for each side.
+imbalances:
+  king_safety:
+    definition: how hard it is for the opponent to attack my king
+    scoring: +2 king castled behind intact pawns, no enemy pieces near; 0 some weaknesses; -2 king exposed with enemy pieces aimed at it
+    examples: {}
+  material:
+    definition: the material balance (pawn 1, knight 3, bishop 3, rook 5, queen 9)
+    scoring: +2 a piece or more up; +1 a pawn or the exchange up; 0 equal; negative when down
+    examples: {}
+  pawn_structure:
+    definition: the health of my pawns (isolated, doubled, backward pawns, pawn islands)
+    scoring: +2 no weaknesses and fewer islands than the opponent; -2 several weak pawns the opponent can attack
+    examples: {}
+  piece_activity:
+    definition: how many squares my pieces control and whether they work together
+    scoring: +2 every piece on a good square; -2 pieces passive, blocked or undeveloped
+    examples: {}
+  space:
+    definition: how much of the board my pawns and pieces control beyond the middle
+    scoring: +2 advanced central pawns cramping the opponent; -2 cramped
+    examples: {}
+  open_lines:
+    definition: open files and diagonals and who uses them
+    scoring: +2 my rooks and bishops own the open lines; -2 the opponent owns them
+    examples: {}
+  passed_pawns:
+    definition: passed pawns, how far advanced and how well supported
+    scoring: +2 a supported passed pawn on the 6th or 7th; 0 none; -2 the opponent has a dangerous one
+    examples: {}
+  initiative:
+    definition: who is making threats the other side must answer
+    scoring: +2 my every move forces a reply; -2 I am only reacting
+    examples: {}
+
+invariants:
+- id: I01
+  class: Invariant
+  name: no undefended pieces
+  phase: [opening, middlegame, endgame]
+  applies_when: always
+  how_to_use: before moving, check every one of my pieces after the move
+  check: after my move, is every one of my pieces either defended or not attacked?
+  on_fail: choose another move, or defend or move the loose piece first
+  index: {tags_boost: [piece_undefended, knight_forkable_majors]}
+- id: I02
+  class: Invariant
+  name: answer forcing moves
+  phase: [opening, middlegame, endgame]
+  applies_when: always
+  how_to_use: list every enemy check, capture and threat in the position after my move
+  check: does my move leave an enemy check, capture or threat that wins material or mates?
+  on_fail: reject the move; first answer the threat
+- id: I03
+  class: Invariant
+  name: keep the king covered
+  phase: [opening, middlegame]
+  applies_when: my king is castled or about to castle
+  how_to_use: keep the pawns in front of my king unmoved and the lines toward it closed unless I gain something concrete
+  check: does my move push a pawn in front of my king or open a line toward it without a concrete reason?
+  on_fail: play a move that keeps the king's cover
+  index: {tags_boost: [king_exposed, pawn_storm_toward_my_king, open_file_to_my_king]}
+- id: I04
+  class: Invariant
+  name: trade by the imbalances
+  phase: [middlegame, endgame]
+  applies_when: a capture or exchange is possible
+  how_to_use: compare the imbalances after the trade with the current ones; trade when ahead in material or when it removes the opponent's best piece
+  check: do the imbalances after this trade favour me at least as much as now?
+  on_fail: keep the pieces on and improve instead
+- id: I05
+  class: Invariant
+  name: enemy passed pawns under control
+  phase: [middlegame, endgame]
+  applies_when: the opponent has a passed pawn
+  how_to_use: keep a piece in front of each enemy passed pawn or able to reach its path in time
+  check: after my move, can every enemy passed pawn still be stopped?
+  on_fail: blockade the passed pawn before anything else
+  index: {tags_required: [enemy_passed_pawn], tags_boost: [enemy_passer_6th]}
+- id: I06
+  class: Invariant
+  name: back rank escape
+  phase: [middlegame, endgame]
+  applies_when: rooks or queens are on the board and my king is on its first rank
+  how_to_use: make sure my king has an escape square or the back rank stays defended
+  check: could an enemy rook or queen give a mating check on my first rank after my move?
+  on_fail: make an escape square for the king or keep a rook on the back rank
+  index: {tags_required: [back_rank_weak]}
+- id: I07
+  class: Invariant
+  name: no forkable or pinned majors
+  phase: [opening, middlegame, endgame]
+  applies_when: my king, queen and rooks share squares one enemy knight or one pin could hit
+  how_to_use: move one of the targets or cover the knight's landing square
+  check: after my move, can one enemy knight jump or one pin hit two of my king, queen and rooks?
+  on_fail: move one of the two targets first
+  index: {tags_required: [knight_forkable_majors, my_piece_pinned]}
+
+opportunities:
+- id: O01
+  class: Opportunity
+  name: a piece left loose
+  phase: [opening, middlegame, endgame]
+  applies_when: the opponent's last move left one of its pieces undefended
+  how_to_use: look for a capture, a fork or an attack with tempo on the loose piece
+  check: is an enemy piece now attacked and undefended, or undefended and reachable with a double attack?
+  exploit: win it, or attack it with a move that also improves my position
+  index: {tags_required: [enemy_piece_undefended, last_move_loosened]}
+- id: O02
+  class: Opportunity
+  name: a defender removed
+  phase: [middlegame, endgame]
+  applies_when: the opponent's last move took away the defender of a piece or a key square
+  how_to_use: find what the moved piece used to protect and attack that
+  check: what did the piece that just moved defend before it moved?
+  exploit: capture or occupy what is now undefended
+  index: {tags_required: [defender_removed]}
+- id: O03
+  class: Opportunity
+  name: a newly exposed king
+  phase: [opening, middlegame]
+  applies_when: the opponent's last move weakened the cover of its king
+  how_to_use: look for checks and sacrifices near the king, and bring more pieces toward it
+  check: did the last move open a line or remove a pawn in front of the enemy king?
+  exploit: attack along the new line before the opponent repairs it
+  index: {tags_required: [enemy_king_newly_exposed, enemy_king_exposed]}
+
+opening:
+- id: OP01
+  class: OpeningPrinciple
+  name: develop and castle
+  phase: [opening]
+  applies_when: minor pieces are still on their starting squares or the king has not castled
+  how_to_use: bring out knights and bishops toward the centre, then castle, before starting operations
+  goal: all minor pieces developed and the king castled by about move ten
+  steps: [develop knights, develop bishops, castle, connect the rooks]
+  abandon_if: the opponent leaves material hanging or its king exposed
+  index: {tags_required: [undeveloped_minors, my_king_uncastled]}
+- id: OP02
+  class: OpeningPrinciple
+  name: fight for the centre
+  phase: [opening]
+  applies_when: the central pawns are still being contested
+  how_to_use: occupy or attack the central squares with pawns and pieces, and do not give up the centre without a reason
+  goal: a share of the centre at least equal to the opponent's
+  steps: [put a central pawn forward, support it with pieces, challenge the opponent's central pawns]
+  abandon_if: a tactic wins material
+  index: {tags_boost: [center_tension]}
+- id: OP03
+  class: OpeningPrinciple
+  name: one move per piece
+  phase: [opening]
+  applies_when: a piece I already moved could move again
+  how_to_use: do not move the same piece twice in the opening without a concrete reason, and do not bring the queen out early
+  goal: develop a new piece with every move
+  steps: [prefer a new piece over moving an old one]
+  abandon_if: the move wins material or stops a threat
+  index: {tags_required: [early_queen_moves, undeveloped_minors]}
+- id: OP04
+  class: OpeningPrinciple
+  name: no early material grabs
+  phase: [opening]
+  applies_when: a pawn can be taken early at the cost of development or king safety
+  how_to_use: take material only if the capturing piece is safe and development does not fall behind
+  goal: keep development and king safety ahead of material
+  steps: [check the capturing piece's retreat, count the tempi lost]
+  abandon_if: the capture is completely safe
+  index: {tags_boost: [enemy_piece_undefended]}
+
+middlegame:
+- id: P01
+  class: Plan
+  name: attack with opposite-side castling
+  phase: [middlegame]
+  applies_when: the kings are castled on opposite wings
+  how_to_use: storm the enemy king's wing with pawns and open files toward it; speed matters more than material
+  goal: open lines to the enemy king before the opponent opens lines to mine
+  steps: [push the pawns on the enemy king's wing, open a file, bring rooks and queen to it]
+  abandon_if: the opponent's attack on my king is clearly faster
+  imbalances: [king_safety, initiative]
+  index: {tags_required: [opposite_castling], imbalance_profile: {king_safety: 0, initiative: 1}}
+- id: P02
+  class: Plan
+  name: central pawn break
+  phase: [middlegame]
+  applies_when: central pawns face each other and my pieces are developed
+  how_to_use: prepare a pawn break in the centre with pieces behind it, then open the position
+  goal: open the centre while my pieces are better placed
+  steps: [put rooks behind the break pawn, support it, push it]
+  abandon_if: the break loses a pawn without compensation
+  imbalances: [space, open_lines]
+  index: {tags_required: [center_tension, locked_center]}
+- id: P03
+  class: Plan
+  name: minority attack
+  phase: [middlegame]
+  applies_when: I have fewer pawns than the opponent on a wing and a half-open file there
+  how_to_use: advance the smaller pawn group to create a weak pawn in the opponent's chain, then attack it
+  goal: leave the opponent a backward or isolated pawn on the wing
+  steps: [advance the wing pawns, exchange them, attack the weak pawn left behind]
+  abandon_if: the opponent counterattacks my king
+  imbalances: [pawn_structure]
+  index: {tags_required: [half_open_file_mine], imbalance_profile: {pawn_structure: 1}}
+- id: P04
+  class: Plan
+  name: play against an isolated pawn
+  phase: [middlegame, endgame]
+  applies_when: the opponent has an isolated pawn
+  how_to_use: blockade the square in front of it with a knight, trade pieces, then attack the pawn
+  goal: win the isolated pawn or tie the opponent's pieces to it
+  steps: [blockade in front of the pawn, trade minor pieces, pile up on the pawn]
+  abandon_if: the opponent's pieces become very active around the pawn
+  imbalances: [pawn_structure, piece_activity]
+  index: {tags_required: [isolated_pawn_enemy]}
+- id: P05
+  class: Plan
+  name: use an open file
+  phase: [middlegame]
+  applies_when: a file has no pawns on it
+  how_to_use: put a rook on the open file first, double the rooks, and use the file to reach the seventh rank
+  goal: control the open file and invade
+  steps: [rook to the open file, double rooks, enter the seventh rank]
+  abandon_if: the opponent controls the file with more pieces
+  imbalances: [open_lines, piece_activity]
+  index: {tags_required: [open_file], imbalance_profile: {open_lines: 1}}
+- id: P06
+  class: Plan
+  name: convert extra material
+  phase: [middlegame, endgame]
+  applies_when: I am ahead in material
+  how_to_use: trade pieces, not pawns; avoid counterplay; keep the king safe; head for a simple winning endgame
+  goal: a winning endgame with the material advantage
+  steps: [trade pieces, keep pawns, remove counterplay, push a passed pawn]
+  abandon_if: never; only slow down when the opponent has threats
+  imbalances: [material]
+  index: {tags_required: [material_up], imbalance_profile: {material: 2}}
+- id: P07
+  class: Plan
+  name: defend when down material
+  phase: [middlegame, endgame]
+  applies_when: I am behind in material
+  how_to_use: keep pieces on, avoid trades, create threats, and look for a fortress or perpetual check
+  goal: counterplay or a drawn fortress
+  steps: [avoid trades, activate pieces, create threats, look for perpetual check]
+  abandon_if: a clear way to win back the material appears
+  imbalances: [material, initiative]
+  index: {tags_required: [material_down], imbalance_profile: {material: -2}}
+
+- id: PT01
+  class: KnightFork
+  name: knight fork
+  phase: [opening, middlegame, endgame]
+  applies_when: two valuable pieces stand a knight's jump apart from one free square
+  how_to_use:
+    exploit: jump to the forking square, with check if possible
+    defend: move one of the two targets or cover the forking square
+  index: {tags_required: [knight_forkable_majors, my_knight_fork_chance]}
+- id: PT02
+  class: DoubleAttack
+  name: queen double attack
+  phase: [opening, middlegame, endgame]
+  applies_when: the queen can attack two loose pieces, or a loose piece and the king, with one move
+  how_to_use:
+    exploit: find the square that hits both targets
+    defend: keep pieces defended so a double attack wins nothing
+  index: {tags_required: [enemy_piece_undefended, piece_undefended]}
+- id: PT03
+  class: Pin
+  name: pin
+  phase: [opening, middlegame, endgame]
+  applies_when: a piece stands between an enemy bishop, rook or queen and a more valuable piece
+  how_to_use:
+    exploit: attack the pinned piece again, with a pawn if possible
+    defend: unpin by moving the piece behind or by blocking, before the pin is attacked again
+  index: {tags_required: [my_piece_pinned, enemy_piece_pinned]}
+- id: PT04
+  class: BackRank
+  name: back rank mate
+  phase: [middlegame, endgame]
+  applies_when: a king on its first rank is boxed in by its own pawns and heavy pieces are on the board
+  how_to_use:
+    exploit: remove or deflect the defender of the back rank, then check on it
+    defend: make an escape square for my king in time
+  index: {tags_required: [back_rank_weak, enemy_back_rank_weak]}
+- id: PT05
+  class: Overload
+  name: overloaded defender
+  phase: [middlegame, endgame]
+  applies_when: one piece is the only defender of two pieces or squares
+  how_to_use:
+    exploit: attack one of the two things it defends so that it cannot hold both
+    defend: add a second defender or give the overloaded piece only one job
+  index: {tags_required: [enemy_overloaded_defender, my_overloaded_defender]}
+
+endgame:
+- id: P08
+  class: Plan
+  name: activate the king in a rook endgame
+  phase: [endgame]
+  applies_when: only rooks and pawns are left
+  how_to_use: bring the king toward the pawns first, keep the rook active, put rooks behind passed pawns
+  goal: an active king and rook
+  steps: [king to the centre or the pawns, rook behind the passed pawn, cut off the enemy king]
+  abandon_if: never
+  imbalances: [piece_activity, passed_pawns]
+  index: {tags_required: [rook_endgame]}
+- id: P09
+  class: Plan
+  name: blockade a passed pawn
+  phase: [endgame, middlegame]
+  applies_when: the opponent has a passed pawn
+  how_to_use: put a piece, best a knight or the king, on the square in front of the pawn and keep it there
+  goal: the passed pawn stopped for good
+  steps: [put a blocker in front, keep it there, then attack the pawn]
+  abandon_if: the pawn can be won
+  imbalances: [passed_pawns]
+  index: {tags_required: [enemy_passed_pawn], tags_boost: [enemy_passer_6th]}
+- id: P10
+  class: Plan
+  name: push a passed pawn
+  phase: [endgame]
+  applies_when: I have a passed pawn
+  how_to_use: support it with the king and a rook behind it, and push it when the path is safe
+  goal: promote or win material that stops it
+  steps: [rook behind the pawn, king in front of or next to it, push]
+  abandon_if: the pawn would be lost
+  imbalances: [passed_pawns]
+  index: {tags_required: [my_passed_pawn], tags_boost: [my_passer_6th]}
+- id: P11
+  class: Plan
+  name: opposition in a pawn ending
+  phase: [endgame]
+  applies_when: only kings and pawns are left
+  how_to_use: count the moves for both sides; take the opposition; reach the key squares in front of a passed pawn
+  goal: the key squares, or a draw by holding the opposition
+  steps: [count, take the opposition, reach a key square]
+  abandon_if: never
+  imbalances: [passed_pawns]
+  index: {tags_required: [pawn_endgame]}
+- id: P12
+  class: Plan
+  name: fortress when down material in an endgame
+  phase: [endgame]
+  applies_when: I am behind in material in an endgame
+  how_to_use: trade the pawns, keep the king near the corner of the wrong colour or in front of the pawns, and avoid zugzwang
+  goal: a position the opponent cannot break
+  steps: [trade pawns, set up the blockade, shuffle safely]
+  abandon_if: a counterattack wins material back
+  imbalances: [material]
+  index: {tags_required: [material_down]}
+- id: E01
+  class: EndgameRef
+  name: Lucena position
+  phase: [endgame]
+  applies_when: rook and pawn against rook, my pawn on the seventh with my king in front of it
+  how_to_use: shield my king from checks with my rook by building a bridge on the fourth rank
+  fen: 1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1
+  principle: rook plus pawn on the seventh with the king in front wins by building a bridge
+  plan: check the enemy king one file further away, then bring the rook to the fourth rank to block the checks
+  index: {tags_required: [rook_endgame], material_signature: [KRP-KR]}
+- id: E02
+  class: EndgameRef
+  name: Philidor defence
+  phase: [endgame]
+  applies_when: defending rook against rook and pawn
+  how_to_use: keep my rook on my third rank until the pawn advances, then check from behind
+  fen: 4k3/R7/1r6/4PK2/8/8/8/8 b - - 0 1
+  principle: the defending rook holds the third rank, then checks from behind once the pawn advances
+  plan: keep the rook on the third rank; after the pawn advances go to the first rank and give checks from behind
+  index: {tags_required: [rook_endgame], material_signature: [KRP-KR]}
+- id: E03
+  class: EndgameRef
+  name: opposition and key squares
+  phase: [endgame]
+  applies_when: king and pawn against king
+  how_to_use: as attacker reach a key square two ranks in front of the pawn; as defender keep the opposition
+  fen: 8/4k3/8/4K3/4P3/8/8/8 w - - 0 1
+  principle: the attacker needs a key square, the defender needs the opposition
+  plan: defender stands opposite the attacking king with one square between; attacker heads for the key squares
+  index: {tags_required: [pawn_endgame], material_signature: [KP-K]}
+- id: E04
+  class: EndgameRef
+  name: rule of the square
+  phase: [endgame]
+  applies_when: a lone passed pawn races a king
+  how_to_use: the king catches the pawn only if it can step into the pawn's square
+  fen: 7k/8/8/p7/8/8/8/5K2 w - - 0 1
+  principle: a king catches a passed pawn only if it can step into the pawn's square
+  plan: count whether the king enters the square in time, otherwise race or give up the pawn
+  index: {tags_required: [pawn_endgame, enemy_passed_pawn], material_signature: [KP-K]}
+- id: E05
+  class: EndgameRef
+  name: outside passed pawn
+  phase: [endgame]
+  applies_when: a pawn ending where one side has a passed pawn far from the other pawns
+  how_to_use: use the outside passed pawn to decoy the enemy king, then take the pawns on the other wing
+  fen: 8/8/4kppp/8/P3K3/5PPP/8/8 w - - 0 1
+  principle: an outside passed pawn decoys the enemy king
+  plan: push the outside pawn, then invade on the other wing with the king
+  index: {tags_required: [pawn_endgame, my_passed_pawn], material_signature: [KP-KP]}
+- id: E06
+  class: EndgameRef
+  name: rook behind the passed pawn
+  phase: [endgame]
+  applies_when: a rook endgame with a passed pawn
+  how_to_use: put the rook behind the passed pawn, mine or the opponent's
+  fen: r5k1/6pp/8/P7/8/6PP/6K1/R7 w - - 0 1
+  principle: rooks belong behind passed pawns
+  plan: keep the rook behind the pawn and push it while the enemy rook is tied down in front
+  index: {tags_required: [rook_endgame, my_passed_pawn, enemy_passed_pawn], material_signature: [KRP-KRP]}
+- id: E07
+  class: EndgameRef
+  name: wrong bishop and rook pawn
+  phase: [endgame]
+  applies_when: bishop and rook pawn against king
+  how_to_use: it only wins if the bishop controls the queening square; otherwise a king in the corner draws
+  fen: 7k/8/8/7P/8/5B2/8/6K1 w - - 0 1
+  principle: bishop plus rook pawn wins only if the bishop controls the queening square
+  plan: as the stronger side avoid it; as the weaker side run the king to the corner
+  index: {tags_required: [minor_piece_endgame], material_signature: [KBP-K]}
+- id: E08
+  class: EndgameRef
+  name: pawn race
+  phase: [endgame]
+  applies_when: both sides have passed pawns and the kings are far away
+  how_to_use: count the moves to queen for both pawns, who moves first, and whether the new queen gives check
+  fen: 8/8/1k6/8/p6P/8/8/6K1 w - - 0 1
+  principle: count both races, including the move order and checks on promotion
+  plan: if I lose the race, use the king or a check instead of pushing
+  index: {tags_required: [pawn_endgame, my_passed_pawn, enemy_passed_pawn], material_signature: [KP-KP]}
+- id: E09
+  class: EndgameRef
+  name: do not trade into a lost pawn ending
+  phase: [endgame]
+  applies_when: a rook endgame where I have fewer pawns
+  how_to_use: keep the rooks on; count out the pawn ending before any rook trade
+  fen: 3r4/p3kppp/8/8/8/8/4KPPP/3R4 w - - 0 1
+  principle: rook endings a pawn down are drawish, pawn endings a pawn down are usually lost
+  plan: avoid the rook trade and make the rook active against the enemy pawns
+  index: {tags_required: [rook_endgame, material_down], material_signature: [KRP-KRP]}
+- id: E10
+  class: EndgameRef
+  name: queen against a pawn on the seventh
+  phase: [endgame]
+  applies_when: a queen against a pawn one step from promotion
+  how_to_use: check or pin until the king must stand in front of the pawn, then bring my king one step closer
+  fen: 8/8/8/8/8/8/2kp4/K6Q w - - 0 1
+  principle: force the king in front of the pawn with checks, then gain a tempo for my king
+  plan: repeat checks and king moves; bishop, rook and rook pawns may draw by stalemate
+  index: {tags_required: [queen_endgame], material_signature: [KQ-KP]}

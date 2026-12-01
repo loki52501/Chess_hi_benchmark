@@ -1,0 +1,255 @@
+<title>Chess Ladder Series Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column (~68ch) with wide figure blocks; sections follow the report's argument. */
+:root{
+  --bg:#f6f7f5; --surface:#ffffff; --fg:#1b2420; --muted:#5d6a63; --line:#d9dfda;
+  --accent:#2f6b4f; --accent-soft:#e3eee8;
+  --win:#2f8a57; --draw:#b48a1e; --loss:#c0463a; --ctrl:#6b5fb5;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121715; --surface:#1a211e; --fg:#e4ebe6; --muted:#9aa8a0; --line:#2c3631;
+  --accent:#7cc39c; --accent-soft:#1f2d26; --win:#5cc189; --draw:#d9b14a; --loss:#e3786c; --ctrl:#a79cf0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121715; --surface:#1a211e; --fg:#e4ebe6; --muted:#9aa8a0; --line:#2c3631;
+  --accent:#7cc39c; --accent-soft:#1f2d26; --win:#5cc189; --draw:#d9b14a; --loss:#e3786c; --ctrl:#a79cf0; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--body);margin:0}
+.wrap{max-width:980px;margin:0 auto;padding-block:40px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.col{max-width:68ch}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:2.3rem;letter-spacing:-.01em}
+h2{font-size:1.5rem;margin-top:56px;padding-top:20px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:28px}
+p{margin:12px 0}
+.eyebrow{font:600 .75rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.lede{font-size:1.1rem;color:var(--muted);margin-top:14px}
+.meta{font:.8rem var(--mono);color:var(--muted);margin-top:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:28px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.stat b{display:block;font:700 1.6rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.stat span{font-size:.85rem;color:var(--muted)}
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;margin:20px 0;overflow-x:auto}
+.fig figcaption{font-size:.85rem;color:var(--muted);margin-top:8px}
+svg text{fill:var(--muted);font:11px var(--mono)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted);margin-bottom:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.tbl{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 .72rem var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+td.n{text-align:right;font-family:var(--mono)}
+.pill{display:inline-block;font:600 .7rem/1 var(--mono);padding:4px 7px;border-radius:999px;white-space:nowrap}
+.kept{background:color-mix(in srgb,var(--win) 18%,transparent);color:var(--win)}
+.fail{background:color-mix(in srgb,var(--loss) 16%,transparent);color:var(--loss)}
+.open{background:color-mix(in srgb,var(--draw) 18%,transparent);color:var(--draw)}
+.note{background:var(--accent-soft);border-radius:8px;padding:14px 16px;margin:18px 0}
+.note b{font-family:var(--display)}
+ul,ol{padding-left:22px} li{margin:6px 0}
+code,.mono{font-family:var(--mono);font-size:.88em}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.flow div{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-size:.85rem}
+.flow span{color:var(--muted)}
+.res-W{color:var(--win);font-weight:600}.res-L{color:var(--loss)}.res-D{color:var(--draw);font-weight:600}
+details{margin:16px 0} summary{cursor:pointer;font-weight:600}
+summary:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+
+<div class="wrap">
+<header class="col">
+  <div class="eyebrow">Claude vs Stockfish · ladder series · games 1–50</div>
+  <h1>Chess Ladder Series Report</h1>
+  <p class="lede">Claude (claude-opus-5-5) played 50 games against Stockfish on a rating ladder, learning between games through a written memory. This report covers the results, where the games were lost, every change tested along the way, and what is worth trying next.</p>
+  <div class="meta">Series ended 29 Nov 2026 · data from the game reviews (Stockfish depth 18) and the orchestrator's reports · nothing committed</div>
+</header>
+
+<div class="stats">
+  <div class="stat"><b>13 – 2 – 35</b><span>wins, draws, losses</span></div>
+  <div class="stat"><b>2520</b><span>strongest Stockfish level beaten (game 36)</span></div>
+  <div class="stat"><b>2620</b><span>where the ladder ended; 15 games there, all lost</span></div>
+  <div class="stat"><b>13 – 0</b><span>wins with memory vs without (41 vs 9 games)</span></div>
+</div>
+
+<section>
+<h2>1. How the series ran</h2>
+<div class="col">
+<p>The ladder started Stockfish at 1320. Each win raised it by 100, a draw kept it, and a loss kept it too. Every 5th game was a <b>control game</b>: same harness, but no memory entries, no examples and no veto list. Claude climbed quickly to 2320 by game 23, then slowed: one win at 2420, one at 2520 (game 36, mate on move 38), and none in 15 games at 2620.</p>
+</div>
+<figure class="fig">
+  <div class="legend"><span><i style="background:var(--win)"></i>win</span><span><i style="background:var(--draw)"></i>draw</span><span><i style="background:var(--loss)"></i>loss</span><span><i style="border:2px solid var(--ctrl);background:transparent"></i>control game</span></div>
+  <svg id="ladder" viewBox="0 0 920 280" width="100%" role="img" aria-label="Stockfish level per game with results"></svg>
+  <figcaption>Stockfish's level in each game. The line climbs after each win and stays flat after draws and losses.</figcaption>
+</figure>
+</section>
+
+<section>
+<h2>2. Does the memory help?</h2>
+<div class="col">
+<p>Control games are played at the same level as the memory games around them, so they are the fairest comparison in the series. All counts below come from the game reviews.</p>
+</div>
+<div class="tbl"><table>
+<thead><tr><th></th><th>Memory games</th><th>Control games</th></tr></thead>
+<tbody>
+<tr><td>Games</td><td class="n">41</td><td class="n">9</td></tr>
+<tr><td>Wins / draws / losses</td><td class="n">13 / 2 / 26</td><td class="n">0 / 0 / 9</td></tr>
+<tr><td>Mistakes + blunders + misses per game</td><td class="n">2.66</td><td class="n">3.11</td></tr>
+<tr><td>Winning chances lost per move (points)</td><td class="n">2.05</td><td class="n">2.27</td></tr>
+<tr><td>Best winning chances reached in the game (average)</td><td class="n">78.6%</td><td class="n">64.1%</td></tr>
+<tr><td>Accuracy (orchestrator's metric)</td><td class="n">92.7</td><td class="n">92.4</td></tr>
+<tr><td>Eval correlation with the engine</td><td class="n">0.56</td><td class="n">0.46</td></tr>
+<tr><td colspan="3" style="color:var(--muted);font-size:.85rem">At 2520–2620 only (19 memory, 4 control): errors 2.47 vs 3.50 per game, winning chances lost 2.12 vs 2.57 per move.</td></tr>
+</tbody></table></div>
+<div class="col"><p><b>Reading:</b> with memory, Claude makes somewhat fewer big errors and reaches better positions. Its accuracy on ordinary moves is the same either way. With 9 control games the gap is suggestive, not proven. Every one of the 13 wins came with memory on.</p></div>
+</section>
+
+<section>
+<h2>3. Where the games are lost</h2>
+<div class="col">
+<p>At 2520 and above, Claude usually gets a good position and then loses it. In 21 of the 23 games there, its winning chances reached 51% or more at some point, often above 70%. Accuracy sits at 89–97%, but each game has one to four moves rated Mistake, Blunder or Miss, and Stockfish converts every one.</p>
+</div>
+<figure class="fig">
+  <div class="legend"><span><i style="background:var(--accent)"></i>best winning chances reached</span><span><i style="background:var(--loss)"></i>big errors in the game (right scale)</span></div>
+  <svg id="peaks" viewBox="0 0 920 260" width="100%" role="img" aria-label="Peak winning chances and error counts for games 28 to 50"></svg>
+  <figcaption>Games 28–50. Bars: the best winning chances Claude reached. Dots: number of Mistakes, Blunders and Misses. Game 36 is the only win.</figcaption>
+</figure>
+<div class="col">
+<h3>The pattern behind the errors (games 29–43, 37 errors)</h3>
+<ul>
+<li><b>27 of 37</b> came when Claude stood level or better (50%+ winning chances).</li>
+<li><b>24</b> were in the middlegame, 8 in the endgame, 5 in the opening.</li>
+<li>Typical errors: a trade that loses (43. 29.Qxd8+), a piece left loose after the move (42. 11...Nd8), a line opened against its own pieces (46. 22...Ncd6), a king walking into an attack (41. 36.Kh2), a bishop trapped by a pawn (49. 20.Ba4).</li>
+<li>One win of 2,500+ strength (game 36) had a single error. The losses averaged about 2.5.</li>
+</ul>
+<div class="note"><b>The working target.</b> To score against 2620, Claude needs about one big error per game or fewer, not better average play.</div>
+</div>
+</section>
+
+<section>
+<h2>4. How a move is made</h2>
+<div class="col"><p>Each move is a fresh call to Claude with no tools. Code supplies the board and facts; memory supplies lessons; two checks can step in before the move is played.</p></div>
+<div class="flow">
+  <div>Board, move list, code facts<br><span>loose pieces, open files, king tags</span></div><span>→</span>
+  <div>Memory retrieval<br><span>phase budget 600/1200/1000 tokens, core I01 + I08</span></div><span>→</span>
+  <div>Claude answers<br><span>move + eval from its own side</span></div><span>→</span>
+  <div>Veto<br><span>refuted moves from memory</span></div><span>→</span>
+  <div>D1 threat check<br><span>captures and checks, 1 s + 3 s</span></div><span>→</span>
+  <div>Move played</div>
+</div>
+<div class="col"><p>After each game: a Stockfish review, a postmortem that writes or edits memory entries, a drill on the turning point with a transfer test, and scheduled retests of older lessons.</p></div>
+</section>
+
+<section>
+<h2>5. Every change tested</h2>
+<div class="col"><p>One change was live at a time, each with a revert rule. From game 42 on, offline tests compared each change against simply asking the same prompt again, because a re-ask alone changes the move often.</p></div>
+<div class="tbl"><table>
+<thead><tr><th>Change</th><th>What it did</th><th>Result</th><th>Outcome</th></tr></thead>
+<tbody>
+<tr><td>D1 threat check</td><td>Searches captures and checks after Claude's move; if a threat is proven and some move avoids it, Claude is asked again with the threat named.</td><td>16 ladder games: 18 fires, 5 better, 1 worse, mean +3.2 points per change. Silent on most errors, which are deeper or quieter than its search.</td><td><span class="pill kept">kept, live</span></td></tr>
+<tr><td>E3 ask-twice</td><td>A second identical call; on disagreement a chooser call picks.</td><td>4 games: 3 small fixes, 2 harms, 1 good move turned into a Mistake (42. 11...Nd8). ~17 min extra per game.</td><td><span class="pill fail">reverted after game 43</span></td></tr>
+<tr><td>Eval-sign fix</td><td>One prompt line: eval in pawns from your own side, + means you are better. Sign detection in the review.</td><td>All 3 Black games since read "own side" (game 50: 109 of 109). Games 8, 22, 30, 36 confirmed as flipped before the fix.</td><td><span class="pill kept">kept, live from game 45</span></td></tr>
+<tr><td>Line check</td><td>On sharp moves Claude writes the expected line; code checks legality and material; a fresh try on failure.</td><td>Offline, 77 positions: the check itself fixed 1 error and made 2 worse; it turned one best move into a Mistake. 11 of 14 errors had a legal line that held materially.</td><td><span class="pill fail">not adopted</span></td></tr>
+<tr><td>I08 reworded (loose pieces)</td><td>Claude rewrote the lesson as a yes/no check, adding "capture first".</td><td>Offline, 69 positions: newly loose pieces on errors rose from 17% to 28%; 1 good move turned into a Mistake.</td><td><span class="pill fail">not adopted</span></td></tr>
+<tr><td>I03 in the core slot (king safety)</td><td>Show I03 every time its trigger is true (+381 tokens).</td><td>Offline, 64 positions: 0 better, 2 worse on errors; 1 good move turned into a Mistake. Its trigger is false on 5 of the 6 positions where it seemed needed.</td><td><span class="pill fail">not adopted</span></td></tr>
+<tr><td>I06 trigger rewrite (back rank)</td><td>Claude rewrote when the lesson fires.</td><td>Fired more, equally on good moves and errors.</td><td><span class="pill fail">not adopted</span></td></tr>
+<tr><td>Loose-fact retry</td><td>Showed Claude its own answer with a loose-piece fact.</td><td>Showing its own answer anchored it; a fresh answer did better.</td><td><span class="pill fail">not adopted</span></td></tr>
+<tr><td>E2 calibration feedback</td><td>Code-computed numbers on Claude's eval errors, through the learning step and, in a "direct" arm, in the move prompt.</td><td>Stage 1 done: no lesson about evaluation was written from the numbers. Stage 2 replay running (17 of 54 positions when the series ended).</td><td><span class="pill open">in progress</span></td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>6. What the tests taught</h2>
+<div class="col">
+<h3>Re-asking is a large source of noise</h3>
+<p>Two identical asks of the same position differ by 5+ winning-chance points on about 3 to 5 of 24 error positions. Every prompt change tested so far landed inside that band.</p>
+<h3>Error positions flatter any change</h3>
+<p>A fresh answer beats the game move on error positions (6 better, 0 worse in the I03 replay) because those positions were selected for having a bad move. That is regression to the mean, so a change only counts if it beats a plain re-ask, not the game move.</p>
+<h3>Reading more doesn't change the move</h3>
+<p>Claude reads the lessons: I08 was shown and cited on nearly every error, and I03 was cited on 12 of 18 errors when shown. The moves didn't improve. Its strength looks set by how well it calculates in one pass, not by missing knowledge.</p>
+<h3>Calibration: the sign is fixed, the bias isn't</h3>
+<p>When Claude stands worse, it still thinks it is at least a pawn better than it is on many moves: 84% in game 45, 97% in game 48, 32% in game 50. It also under-rates real advantages, as in game 44, where it scored 24...Re2 at +0.4 while Qc2 was +1.6.</p>
+</div>
+</section>
+
+<section>
+<h2>7. Claude's own evaluations</h2>
+<figure class="fig">
+  <svg id="calib" viewBox="0 0 920 220" width="100%" role="img" aria-label="Average eval error per game"></svg>
+  <figcaption>Average gap between Claude's eval and the engine's, in pawns (capped at 5), per game. Hollow marks: Black games with the sign flipped before the fix (8, 22, 30, 36). The fix went live from game 45.</figcaption>
+</figure>
+</section>
+
+<section>
+<h2>8. What to try next</h2>
+<div class="col">
+<ol>
+<li><b>Finish the calibration test.</b> It runs freely now that the series has stopped. The direct arm leads the report: does a line of facts about Claude's own bias move its stated evals?</li>
+<li><b>More thinking effort on sharp moves.</b> Middlegame moves run at medium effort. Raising it where code sees tension is a one-variable test against two control arms.</li>
+<li><b>Voting.</b> Ask five times and play the move most answers agree on. With no chooser call, it uses the re-ask noise instead of fighting it.</li>
+<li><b>Edge facts.</b> Facts that show when Claude has an attack (weak back rank, loose enemy pawns), tested on positions like game 44's move 24.</li>
+<li><b>Then extend the series</b> only for a change that clears its offline bar, at 2620 or one step back at 2520.</li>
+</ol>
+<p>Rules that stay in force for any restart: one change live at a time, a 3-game report and a revert rule for each, code supplies facts only, no engine at play time, and offline Claude calls only between games, since machine load cost D1 a search on move 12 of game 49.</p>
+</div>
+</section>
+
+<section>
+<h2>Appendix: every game</h2>
+<details>
+<summary>Show the table of all 50 games</summary>
+<div class="tbl"><table id="gtable">
+<thead><tr><th>Game</th><th>Level</th><th>Claude</th><th>Type</th><th>Result</th><th>Errors</th><th>Blunders</th><th>Best chances</th><th>Eval gap</th><th>Minutes</th></tr></thead>
+<tbody></tbody></table></div>
+</details>
+</section>
+</div>
+
+<script>
+const G=[[1,1320,"W",0,"w",1,0,100.0,0.25,0.976,85.8],[2,1420,"L",0,"b",3,1,68.6,1.59,0.829,54.6],[3,1420,"W",0,"w",1,0,100.0,0.75,0.791,80.9],[4,1520,"W",0,"b",5,0,100.0,0.63,0.919,55.8],[5,1620,"L",1,"w",3,1,66.1,1.15,-0.138,62.2],[6,1620,"W",0,"b",4,1,100.0,0.69,0.834,126.4],[7,1720,"W",0,"w",0,0,100.0,0.37,0.917,41.4],[8,1820,"W",0,"b",0,0,100.0,5.52,-0.879,29.8],[9,1920,"D",0,"w",6,1,86.3,1.33,0.121,106.9],[10,1920,"L",1,"b",2,1,63.4,1.7,0.729,57.1],[11,1920,"L",0,"w",5,1,83.0,2.09,0.899,42.8],[12,1920,"W",0,"b",5,1,100.0,0.73,0.928,71.5],[13,2020,"L",0,"w",3,1,78.0,2.3,0.486,59.2],[14,2020,"D",0,"b",14,5,100.0,1.32,0.565,88.0],[15,2020,"L",1,"w",2,1,78.4,0.76,0.858,68.5],[16,2020,"L",0,"b",1,1,50.6,0.94,0.825,54.7],[17,2020,"L",0,"w",2,2,64.3,0.7,0.816,52.9],[18,2020,"L",0,"b",4,0,53.8,1.96,0.657,53.2],[19,2020,"W",0,"w",0,0,100.0,0.71,0.882,21.6],[20,2120,"L",1,"b",2,0,51.8,1.42,0.506,72.4],[21,2120,"W",0,"w",2,0,100.0,0.63,0.911,36.0],[22,2220,"W",0,"b",0,0,100.0,3.02,-0.952,19.9],[23,2320,"W",0,"w",1,0,100.0,0.42,0.954,35.5],[24,2420,"L",0,"b",3,1,63.5,1.82,0.54,67.8],[25,2420,"L",1,"w",5,0,59.2,1.58,0.747,54.4],[26,2420,"L",0,"b",2,1,60.7,2.71,-0.283,4.1],[27,2420,"W",0,"w",0,0,100.0,0.31,0.982,33.7],[28,2520,"L",0,"b",3,2,71.2,1.54,0.315,5.6],[29,2520,"L",0,"w",4,0,76.1,1.92,0.649,51.3],[30,2520,"L",1,"b",6,1,53.4,2.54,-0.769,64.6],[31,2520,"L",0,"w",3,1,66.4,1.01,0.838,76.1],[32,2520,"L",0,"b",2,0,56.3,1.32,0.894,50.8],[33,2520,"L",0,"w",2,1,64.0,2.04,0.383,73.3],[34,2520,"L",0,"b",3,1,83.6,1.13,0.72,52.1],[35,2520,"L",1,"w",2,1,63.9,0.8,0.836,40.0],[36,2520,"W",0,"b",1,0,100.0,6.18,-0.934,36.0],[37,2620,"L",0,"w",1,0,70.9,2.87,0.602,72.7],[38,2620,"L",0,"b",2,0,68.1,1.76,0.623,46.1],[39,2620,"L",0,"w",2,1,69.5,1.71,0.451,66.2],[40,2620,"L",1,"b",2,1,72.6,1.28,0.804,67.5],[41,2620,"L",0,"w",3,1,73.3,1.35,-0.067,57.1],[42,2620,"L",0,"b",2,0,54.6,1.83,0.517,56.2],[43,2620,"L",0,"w",2,1,71.6,1.59,0.658,97.7],[44,2620,"L",0,"b",2,1,65.6,0.78,0.853,53.2],[45,2620,"L",1,"w",4,1,68.4,2.51,0.547,95.5],[46,2620,"L",0,"b",2,1,59.9,0.78,0.832,53.7],[47,2620,"L",0,"w",2,0,71.4,1.53,0.717,44.3],[48,2620,"L",0,"b",6,0,60.7,2.73,0.525,80.3],[49,2620,"L",0,"w",4,1,77.2,1.91,0.758,109.7],[50,2620,"L",0,"b",1,0,51.6,0.72,0.829,92.2]];
+const FLIP=new Set([8,22,30,36]);
+const NS="http://www.w3.org/2000/svg";
+const col=r=>r==="W"?"var(--win)":r==="D"?"var(--draw)":"var(--loss)";
+function el(svg,tag,a,txt){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+
+/* Ladder chart */
+(function(){const s=document.getElementById("ladder"),L=56,R=900,T=14,B=250;
+ const x=n=>L+(n-1)*(R-L)/49, y=e=>B-(e-1300)*(B-T)/1400;
+ for(let e=1400;e<=2600;e+=200){el(s,"line",{x1:L,x2:R,y1:y(e),y2:y(e),stroke:"var(--line)"});el(s,"text",{x:L-8,y:y(e)+4,"text-anchor":"end"},e)}
+ [1,10,20,30,40,50].forEach(n=>el(s,"text",{x:x(n),y:B+18,"text-anchor":"middle"},"g"+n));
+ let d=G.map((g,i)=>(i?"L":"M")+x(g[0])+","+y(g[1])).join(" ");
+ el(s,"path",{d,fill:"none",stroke:"var(--muted)","stroke-width":1.5,opacity:.6});
+ G.forEach(g=>{const c=el(s,"circle",{cx:x(g[0]),cy:y(g[1]),r:g[3]?5:4.5,fill:g[3]?"var(--surface)":col(g[2]),stroke:g[3]?"var(--ctrl)":col(g[2]),"stroke-width":g[3]?2:1});
+  el(c,"title",{},`Game ${g[0]}: ${g[1]}, ${g[2]==="W"?"win":g[2]==="D"?"draw":"loss"}${g[3]?" (control)":""}`)});
+})();
+
+/* Peaks chart, games 28-50 */
+(function(){const s=document.getElementById("peaks"),L=46,R=880,T=12,B=222,sub=G.filter(g=>g[0]>=28),n=sub.length,w=(R-L)/n;
+ const y=p=>B-p*(B-T)/100, y2=m=>B-m*(B-T)/7;
+ [0,25,50,75,100].forEach(p=>{el(s,"line",{x1:L,x2:R,y1:y(p),y2:y(p),stroke:"var(--line)","stroke-dasharray":p===50?"4 3":""});el(s,"text",{x:L-6,y:y(p)+4,"text-anchor":"end"},p+"%")});
+ [0,2,4,6].forEach(m=>el(s,"text",{x:R+6,y:y2(m)+4},m));
+ sub.forEach((g,i)=>{const cx=L+i*w+w/2;
+  const r=el(s,"rect",{x:L+i*w+w*.18,width:w*.64,y:y(g[7]),height:B-y(g[7]),fill:g[2]==="W"?"var(--win)":"var(--accent)",opacity:g[3]?.45:.8,rx:2});
+  el(r,"title",{},`Game ${g[0]}: best ${g[7]}%, ${g[5]} errors${g[3]?" (control)":""}`);
+  el(s,"circle",{cx,cy:y2(g[5]),r:4,fill:"var(--loss)"});
+  el(s,"text",{x:cx,y:B+16,"text-anchor":"middle"},g[0])});
+})();
+
+/* Calibration chart */
+(function(){const s=document.getElementById("calib"),L=46,R=900,T=12,B=185,x=n=>L+(n-1)*(R-L)/49,y=v=>B-Math.min(v,6)*(B-T)/6;
+ [0,2,4,6].forEach(v=>{el(s,"line",{x1:L,x2:R,y1:y(v),y2:y(v),stroke:"var(--line)"});el(s,"text",{x:L-6,y:y(v)+4,"text-anchor":"end"},v)});
+ el(s,"line",{x1:x(44.5),x2:x(44.5),y1:T,y2:B,stroke:"var(--accent)","stroke-dasharray":"4 3"});
+ el(s,"text",{x:x(44.5)+6,y:T+10,fill:"var(--accent)"},"sign fix");
+ G.forEach(g=>{const f=FLIP.has(g[0]);const c=el(s,"circle",{cx:x(g[0]),cy:y(g[8]),r:4.5,fill:f?"var(--surface)":"var(--accent)",stroke:f?"var(--loss)":"var(--accent)","stroke-width":f?2:1});
+  el(c,"title",{},`Game ${g[0]}: eval gap ${g[8]} pawns${f?" (sign flipped)":""}`)});
+ [1,10,20,30,40,50].forEach(n=>el(s,"text",{x:x(n),y:B+18,"text-anchor":"middle"},"g"+n));
+})();
+
+/* Appendix */
+(function(){const tb=document.querySelector("#gtable tbody");
+ G.forEach(g=>{const tr=document.createElement("tr");
+  tr.innerHTML=`<td class="n">${g[0]}</td><td class="n">${g[1]}</td><td>${g[4]==="w"?"White":"Black"}</td><td>${g[3]?"control":"memory"}</td><td class="res-${g[2]}">${g[2]==="W"?"Win":g[2]==="D"?"Draw":"Loss"}</td><td class="n">${g[5]}</td><td class="n">${g[6]}</td><td class="n">${g[7]}%</td><td class="n">${g[8]}${FLIP.has(g[0])?"*":""}</td><td class="n">${g[10]}</td>`;
+  tb.appendChild(tr)});
+})();
+</script>
