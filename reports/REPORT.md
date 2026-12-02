@@ -141,3 +141,25 @@ Game 52: control (no memory), effort max, Claude Black vs Stockfish 2720. **1-0,
   move 36; memory + max (stopped 52b) −0.4 at move 15; no memory + max (this game) level to move 37, lost at 66.
 
 Final series record: memory 13 W / 2 D / 27 L (42 games), control 0 W / 0 D / 10 L (10 games).
+
+## 10. Games 53–55 (after the final test game)
+
+Full write-up with PGNs: [`GAMES_53_55.md`](GAMES_53_55.md).
+
+| Game | Claude | Stockfish | Effort | Result | Accuracy | Eval MAE | Cost |
+|---|---|---|---|---|---|---|---|
+| 53 | Black, memory | 2720 | max every move | ½–½ threefold (85 moves) | 92.8 | 0.77 | $143.88 |
+| 54 | Black, memory | 2620 | Claude chose (medium) | 0–1, resigned move 38 | 89.0 | 1.19 | $2.62 |
+| 55 | White, memory | 2620 | consult (medium + max) | stopped by the user at move 23, about −1.4 | – | – | $13.26 |
+
+- Game 53 is the first non-loss against 2720. Claude twice reached winning knight endings after 1-second Stockfish
+  errors and missed the win both times (60...Ne2, 79...Ng3+).
+- Game 54: given free choice, Claude chose medium throughout and lost after two Mistakes in a row (24...Qc5,
+  25...Qxc4), which traded queens into a lost a-pawn ending.
+- Game 55: medium marked all 14 of its answers "sure", including 13.f4 and 14.Be2, which lost the +1.4 advantage. The
+  capture trigger made max override 15.Qxf4 (−3.3) with 15.h4 (−1.7). Forced max from move 16 held the position but
+  did not recover it.
+- Conclusion: mechanical triggers (a capture, a material imbalance) work. Claude's own choice of effort and its
+  self-reported certainty do not.
+
+Series record now: memory 13 W / 3 D / 28 L (44 finished games), control 0 / 0 / 10. Game 55 is unfinished.

@@ -34,9 +34,34 @@ MOVE_BIG = dict(effort="max", max_output=128_000, timeout=None)   # effort max; 
                                             # ceiling - a ceiling, never mentioned in a prompt; timeout: seconds before an answer is
                                             # given up, None = never (user, game 52 from move 48 on: "no timeouts anymore"; it was 1800)
 NO_TIMEOUT = "no timeout"                   # ask_claude(timeout=NO_TIMEOUT): wait for the answer however long it takes
-RESIGN_FROM = {52: 61, 53: 1}               # game: the first move at which Claude may resign (53: from the start; user, game 52: "if claude knows it's losing resign the game")
+RESIGN_FROM = {52: 61, 53: 1, **{g: 1 for g in range(54, 59)}}               # game: the first move at which Claude may resign (53: from the start; user, game 52: "if claude knows it's losing resign the game")
 RESIGN = "resign"                           # <move>resign</move>: what choose_move returns in place of a move when Claude resigns
 resign_from = None                          # RESIGN_FROM's move number while that game is being PLAYED, else None
+DRAW_FROM = {53: 64, **{g: 1 for g in range(54, 59)}}                              # game: the first move at which Claude may offer a draw (user, game 53: "add a draw option too, if Claude thinks the game is draw")
+DRAW = "draw"                               # <move>draw</move>: what choose_move returns in place of a move when Claude offers a draw
+DRAW_EVERY = 5                              # at most one offer in this many moves
+DRAW_ACCEPT_CP = 30                         # the opponent accepts when its own search puts its side at this many centipawns or less
+draw_from = None                            # DRAW_FROM's move number while that game is being PLAYED, else None
+RULE_DRAWS = (53, 54, 55, 56, 57, 58)                         # games that end by themselves on threefold repetition or the 50-move rule (user, game 53: standard rules)
+rule_draws = False                          # True while a game of RULE_DRAWS is being PLAYED
+PREMOVE_FROM = {53: 79, **{g: 1 for g in range(54, 59)}}                           # game: the first move at which Claude may list premoves (user: "if claude predicts i have to play these moves for
+MAX_PREMOVES = 3                            # these responses then implement it in the game rather than calling claude again"); pairs read from one answer
+premove_from = None                         # PREMOVE_FROM's move number while that game is being PLAYED, else None
+CHOICE_GAMES = (54,)                        # games in which Claude chooses the effort and model of its next move (user: "claude can decide when to use effort
+                                            # max medium or high, or if it has to change model like sonnet, opus")
+CHOICE_EFFORTS = ("low", "medium", "high", "max")
+CHOICE_MODELS = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5"}
+CHOICE_DEFAULT = dict(effort="medium", model="opus")   # move 1, a move after a premove, and after an answer with no valid choice
+CHOICE_TOP = dict(effort="max", model="opus")          # an escalation that names nothing; no escalation from here
+CONSULT_GAMES = range(55, 59)               # games played at CONSULT_BASE, with the top call when material is uneven or as a second look (user: "max will be
+                                            # used when pieces are up, or like a consultation medium might consult max with some moves in the middle game,
+                                            # and moves where the medium is not sure")
+CONSULT_BASE = dict(effort="medium", model="opus")
+CONSULT_UNEVEN = 1                          # material apart by this many points or more, either way (pawn 1, knight and bishop 3, rook 5, queen 9): the top call
+CONSULT_SHARE = 4                           # at most one consultation for a critical position in this many middlegame moves
+consult_on = False                          # True while a game of CONSULT_GAMES is being PLAYED
+choice_on = False                           # True while a game of CHOICE_GAMES is being PLAYED
+call_model = None                           # the model of the call being made when it is not CLAUDE_MODEL (set by ask_move only)
 move_big = None                             # MOVE_BIG while a game of BIG_GAMES is being PLAYED, else None
 output_cap = None                           # the output cap of the call being made (set by ask_move only)
 
@@ -113,6 +138,38 @@ ARG_LIMIT = 100_000   # bytes: a longer prompt goes to Claude Code on stdin inst
 def may_resign(board):   # is the resign option in this move's prompt? Claude's own decision: no engine, no eval is consulted
     return resign_from is not None and board.fullmove_number >= resign_from
 
+def draw_answer(engine, board):   # the opponent decides as a player would, from its own search of the position; Claude is shown none of it
+    cp = engine.analyse(board, opponent_limit())["score"].pov(not CLAUDE_COLOR).score(mate_score=100_000)
+    return cp <= DRAW_ACCEPT_CP, cp
+
+def rule_draw(board):   # the draw the standard rules give in this position, or None: the position stands for the third time, or 50 moves without a capture or pawn move
+    if rule_draws and not board.is_game_over():
+        return "Threefold repetition" if board.is_repetition(3) else "50-move rule" if board.is_fifty_moves() else None
+
+def premoves_on(board):   # may Claude list premoves at this move, and may one listed before be played?
+    return premove_from is not None and board.fullmove_number >= premove_from
+
+def material_uneven(board, me):
+    """'material' = the two sides' material is CONSULT_UNEVEN or more apart; 'recapture' = I am behind only because of the capture just made
+    and can take back on that square, which brings me within CONSULT_UNEVEN again (that piece only, nothing deeper): a trade in progress;
+    None = level."""
+    import features
+    diff = features.material_value(board, me) - features.material_value(board, not me)
+    if abs(diff) < CONSULT_UNEVEN:
+        return None
+    if diff < 0 and board.move_stack:
+        last, before = board.peek(), board.copy()
+        before.pop()
+        if (before.is_capture(last) and any(m.to_square == last.to_square for m in board.legal_moves)
+                and -diff - features.VALUES[board.piece_at(last.to_square).piece_type] < CONSULT_UNEVEN):
+            return "recapture"
+    return "material"
+
+def call_allowance(call):   # a chosen {effort, model} as a move allowance: no timeout at any effort (user: "no timeouts anymore"); max gets MOVE_BIG's cap, any other effort the usual one
+    big = call["effort"] == MOVE_BIG["effort"]
+    return dict(effort=call["effort"], max_output=MOVE_BIG["max_output"] if big else None, timeout=None,
+                model=CHOICE_MODELS[call["model"]])
+
 def big_allowance(i):   # MOVE_BIG for a game of BIG_GAMES (at the game's own effort when BIG_EFFORT names one), else None
     return dict(MOVE_BIG, effort=BIG_EFFORT.get(i, MOVE_BIG["effort"])) if i in BIG_GAMES else None
 
@@ -122,14 +179,14 @@ def move_effort(effort):   # the effort a move decision is really asked at
 def ask_move(prompt, effort=None):
     """A move decision: the move prompt and the move-proof re-ask. As ask_claude, except while a game of BIG_GAMES is
     played: then at MOVE_BIG's effort, output cap and timeout. The prompt is the same either way."""
-    global output_cap
+    global output_cap, call_model
     if not move_big:
         return ask_claude(prompt, effort=effort)
-    output_cap = move_big["max_output"]
+    output_cap, call_model = move_big["max_output"], move_big.get("model")
     try:
         return ask_claude(prompt, timeout=move_big["timeout"] or NO_TIMEOUT, effort=move_big["effort"])
     finally:
-        output_cap = None
+        output_cap = call_model = None
 
 def ask_claude(prompt, timeout=None, effort=None):   # timeout: seconds (default CLAUDE_TIMEOUT) or NO_TIMEOUT; effort: default CLAUDE_EFFORT
     global last_call
@@ -143,7 +200,7 @@ def ask_claude(prompt, timeout=None, effort=None):   # timeout: seconds (default
     start = time.time()
     try:
         long = len(prompt.encode("utf-8")) > ARG_LIMIT   # one argument may not be longer than ~128 KB on Linux: send it on stdin
-        result = subprocess.run([CLAUDE, "-p"] + ([] if long else [prompt]) + ["--tools", "", "--model", CLAUDE_MODEL, "--effort", effort,
+        result = subprocess.run([CLAUDE, "-p"] + ([] if long else [prompt]) + ["--tools", "", "--model", call_model or CLAUDE_MODEL, "--effort", effort,
                                  "--output-format", "json",
                                  "--no-session-persistence", "--strict-mcp-config", "--setting-sources", ""],
                                 input=prompt if long else None, stdin=None if long else subprocess.DEVNULL,
@@ -263,6 +320,9 @@ def play_game(on_move=lambda board: None, i=None, resume=False, start_fen=None, 
         result, reason = None, None
         claude_moves = 0
         while not board.is_game_over():
+            if rule_draw(board):
+                result, reason = "1/2-1/2", rule_draw(board)
+                break
             if stop_requested():
                 raise StopRequested(f"games/STOP found at move {board.fullmove_number}")
             if max_claude_moves is not None and claude_moves >= max_claude_moves and board.turn == CLAUDE_COLOR:
@@ -270,7 +330,7 @@ def play_game(on_move=lambda board: None, i=None, resume=False, start_fen=None, 
                 break
             if board.turn == CLAUDE_COLOR:
                 claude_moves += 1
-                move, info = gb.choose_move(board) if gb else (claude_move(board), {})
+                move, info = (gb.premove(board) or gb.choose_move(board)) if gb else (claude_move(board), {})   # a listed answer to this reply: no call
                 player = "Claude"
                 if move == RESIGN:   # Claude's own decision (match.may_resign): the game ends here, with the resignation on record
                     moves_log.write(json.dumps(dict(ply=len(board.move_stack) + 1, move_number=board.fullmove_number, san=RESIGN, **info)) + "\n")
@@ -280,6 +340,20 @@ def play_game(on_move=lambda board: None, i=None, resume=False, start_fen=None, 
                     log(">> Claude resigns")
                     game_log.write(f"{board.fullmove_number}.{'' if board.turn == chess.WHITE else '..'} resigns  (Claude)\n")
                     break
+                if move == DRAW:   # Claude's own offer (gameboard.draw_open); the opponent accepts or declines
+                    accepted, cp = draw_answer(engine, board)
+                    moves_log.write(json.dumps(dict(ply=len(board.move_stack) + 1, move_number=board.fullmove_number, san=DRAW, draw_accepted=accepted,
+                                                    opponent_eval=round(cp / 100, 2), **info)) + "\n")   # opponent_eval: for the record only
+                    moves_log.flush()
+                    log_file(f"[draw offer] move {board.fullmove_number}: {'accepted' if accepted else 'declined'} - {info.get('reason') or '(no reason given)'}")
+                    if accepted:
+                        result, reason = "1/2-1/2", "Draw agreed"
+                        log(">> Claude offers a draw; Stockfish accepts")
+                        game_log.write(f"{board.fullmove_number}.{'' if board.turn == chess.WHITE else '..'} draw agreed  (offered by Claude)\n")
+                        break
+                    log(">> Claude offers a draw; Stockfish declines")
+                    claude_moves -= 1   # the same position is asked again: an offer is not a move
+                    continue
                 if move is not None:
                     moves_log.write(json.dumps(dict(ply=len(board.move_stack) + 1, move_number=board.fullmove_number,
                                                     san=board.san(move), **info)) + "\n")

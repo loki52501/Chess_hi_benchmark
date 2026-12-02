@@ -390,3 +390,18 @@ def test_a_colour_already_in_a_games_row_is_kept(run_dir, monkeypatch):
     assert seen == [(2, chess.BLACK), (3, chess.BLACK)]
     assert json.load(open(path))["games"]["3"]["color"] == "black"
     assert "Black \"Claude" in open(os.path.join(match.GAMES_DIR, "game_3.pgn")).read()
+
+@needs_stockfish
+def test_the_choice_of_effort_and_model_is_given_to_the_named_games_only_and_taken_back(run_dir, monkeypatch):
+    monkeypatch.setattr(match, "CHOICE_GAMES", (2,))
+    seen = []
+    original = match.play_game
+    def play(**kwargs):
+        seen.append((kwargs["i"], match.choice_on))
+        return original(**kwargs)
+    monkeypatch.setattr(match, "play_game", play)
+    series.main(["--games", "2", "--no-learning"])
+    assert seen == [(1, False), (2, True)] and match.choice_on is False and match.move_big is None
+    rows = [json.loads(l) for l in open(os.path.join(match.GAMES_DIR, "moves_2.jsonl"))]
+    assert all(r["model"] == "opus" and r["effort"] == "medium" for r in rows)   # the fake Claude never chooses: the default every move
+    assert "model" not in json.loads(open(os.path.join(match.GAMES_DIR, "moves_1.jsonl")).readline())

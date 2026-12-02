@@ -12,7 +12,7 @@ RECENT_MOVES = 15             # moves of history shown
 PLAN_STALL = 6                # a plan active this many moves with no switch is flagged as stalled
 MAX_LISTED = 8                # most moves listed per code check
 MAX_NOTES = 5                 # commitments and watchlist entries kept
-TAG = re.compile(r"<(scan|veto|imbalances|plan|patterns|candidates|state|cited|reason|move)>(.*?)</\1>", re.S | re.I)
+TAG = re.compile(r"<(scan|veto|imbalances|plan|patterns|candidates|state|cited|reason|move|premoves|next|sure)>(.*?)</\1>", re.S | re.I)
 ASSESSMENT = re.compile(r"<assessment\b([^>]*)/?>", re.I)
 ATTR = re.compile(r'(\w+)\s*=\s*"([^"]*)"')
 IMBALANCE_LINE = re.compile(r"(" + "|".join(memory.IMBALANCES) + r")\D*?([+-]?\d)\D+?([+-]?\d)\s*[:,-]?\s*(.*)", re.I)
@@ -50,6 +50,82 @@ def reply_move(reply, legal):   # <move>SAN</move>, else the old "MOVE: x" line;
 
 def resigned(reply):   # did Claude answer <move>resign</move>?
     return (parse_reply(reply).get("move") or "").strip().strip("*`.").lower() in ("resign", "resigns")
+
+def offered_draw(reply):   # did Claude answer <move>draw</move>?
+    return (parse_reply(reply).get("move") or "").strip().strip("*`.").lower() == "draw"
+
+def listed_premoves(text, board, san):
+    """The premoves of a reply, read against the position after `san`: ([{reply, move, reply_uci, move_uci}], [what was listed but is not
+    a legal reply with a legal answer]). The first MAX_PREMOVES pairs count; a reply listed twice keeps its first answer."""
+    after, good, bad = board.copy(), [], []
+    after.push_san(san)
+    for item in [x.strip() for x in re.split(r"[;\n]", text or "") if x.strip()][:match.MAX_PREMOVES]:
+        parts = [re.sub(r"^\d+\.*\s*", "", p.strip().strip("*`")).rstrip(".,") for p in item.split(":")]
+        try:
+            reply = after.parse_san(parts[0])
+            then = after.copy()
+            then.push(reply)
+            answer = then.parse_san(parts[1])
+            if any(p["reply_uci"] == reply.uci() for p in good) or len(parts) != 2:
+                raise ValueError(item)
+            good.append(dict(reply=after.san(reply), move=then.san(answer), reply_uci=reply.uci(), move_uci=answer.uci()))
+        except (ValueError, IndexError):
+            bad.append(item)
+    return good, bad
+
+def chosen_call(reply):   # the {effort, model} of a reply's <next> tag (a part it leaves out is the default's), or None: no tag or nothing valid in it
+    text = (parse_reply(reply).get("next") or "").lower()
+    effort, model = re.search(r"effort\s*[=:]\s*([a-z]+)", text), re.search(r"model\s*[=:]\s*([a-z]+)", text)
+    effort = effort.group(1) if effort and effort.group(1) in match.CHOICE_EFFORTS else None
+    model = model.group(1) if model and model.group(1) in match.CHOICE_MODELS else None
+    return dict(effort=effort or match.CHOICE_DEFAULT["effort"], model=model or match.CHOICE_DEFAULT["model"]) if effort or model else None
+
+def asked_escalation(reply):   # did Claude answer <move>escalate</move>?
+    return (parse_reply(reply).get("move") or "").strip().strip("*`.").lower() == "escalate"
+
+def choice_lines(call, escalated=False):   # the choice of the next move's call, what this call is, and the way up from it
+    name = lambda c: f"effort {c['effort']} with {c['model'].capitalize()}"
+    text = ("\n<next>effort=low|medium|high|max; model=opus|sonnet</next> (optional, after <move>): choose the effort and model for your next move: "
+            "use more when the position is sharp or decisive, less when it is quiet or forced. "
+            f"Opus ({match.CHOICE_MODELS['opus']}) is stronger; Sonnet ({match.CHOICE_MODELS['sonnet']}) is cheaper. "
+            f"Without it your next move is asked at {name(match.CHOICE_DEFAULT)}."
+            f"\nThis move is being decided at {name(call)}.")
+    if escalated:
+        return text + " You asked for that by escalating; answer with a move."
+    if call != match.CHOICE_TOP:
+        text += (" If the position needs more than that, answer <move>escalate</move>: the same position is then asked once more at the "
+                 f"effort and model you name in <next>, or at {name(match.CHOICE_TOP)} if you name none.")
+    return text
+
+SURE_LINE = ("\n<sure>yes|no</sure> (after <move>): are you sure of this move? Answer no if the position is unclear to you or you cannot "
+             "rule out that the move is a mistake; the position is then looked at once more with more thinking.")
+
+def first_opinion(san, reason):   # what the second look is told about the first
+    return (f"\n\nA first opinion on this position, from a quicker look: {san}. Its reason: {reason or '(none given)'}\n"
+            "Treat it as an opinion to check, not as a decision; decide the move yourself.")
+
+def is_sure(reply):   # <sure>yes</sure>; anything else, or no tag, is not sure
+    return (parse_reply(reply).get("sure") or "").strip().strip("*`.").lower() == "yes"
+
+def critical(board, san, me):
+    """Why this middlegame move deserves a second look, by code (python-chess and the move-proof search, no engine): 'capture' = it
+    changes the material count (a capture or a promotion); 'en_prise' = the piece it moves can be taken on its new square for free or
+    by something worth less; 'proof' = the move-proof search finds a forcing reply against it that another move avoids; else None."""
+    move = board.parse_san(san)
+    if board.is_capture(move) or move.promotion:
+        return "capture"
+    after = board.copy()
+    after.push(move)
+    piece, attackers = after.piece_at(move.to_square), after.attackers(not me, move.to_square)
+    if piece and attackers and (not after.attackers(me, move.to_square)
+                                or min(features.VALUES[after.piece_type_at(sq)] for sq in attackers) < features.VALUES[piece.piece_type]):
+        return "en_prise"
+    try:
+        if proof.shadow(board, san)["proof_shadow_fired"]:
+            return "proof"
+    except Exception as e:
+        match.log_file(f"[consult] proof search failed: {type(e).__name__}: {e}")
+    return None
 
 def parse_imbalances(text):   # "king_safety me -1 them +1: reason" lines -> {dim: (me, them, reason)}
     found = {}
@@ -177,7 +253,7 @@ class GameBoard:
                 + "\n\nKNOWLEDGE for this position (apply in this order: opportunities, invariant veto, transition, plan, patterns):\n"
                 + ("\n".join(memory.render(l) for l in packed) or "(none)") + "\n\n"
                 + examples.block(shown) + ahead
-                + PHASE_NOTES[ph] + "\n\n" + ANSWER + (RESIGN_LINE if match.may_resign(board) else "")
+                + PHASE_NOTES[ph] + "\n\n" + ANSWER + (PREMOVE_LINE if match.premoves_on(board) else "") + (RESIGN_LINE if match.may_resign(board) else "") + (DRAW_LINE if self.draw_open(board) else "")
                 + guard.request([x for x in slot if x in {l["id"] for l in packed}]))
 
     def look_ahead(self, board):
@@ -231,6 +307,82 @@ class GameBoard:
         return dict(target=dict(type=shown["type"], steps=len(shown["steps"]), move=shown["move"], kept=bool(shown.get("kept")), accepted=accepted),
                     target_event=getattr(self, "target_event", "") or None)
 
+    def premove(self, board):
+        """The answer Claude listed for the reply just played, as (move, info for moves_<i>.jsonl) - played without a call - or None:
+        nothing listed for it, or the answer must be asked for after all (not legal, a draw claim in reach, the move proof
+        or the veto would send it back). A premoved move lists nothing itself, so the next move is always asked."""
+        listed, self.state["premoves"] = self.state.get("premoves"), None
+        if not listed or not match.premoves_on(board) or match.SAFETY_CHECK or listed["ply"] + 1 != len(board.move_stack):
+            return None
+        pair = next((p for p in listed["pairs"] if p["reply_uci"] == board.peek().uci()), None)   # compared as moves, not as text
+        if not pair:
+            return None
+        move, why = chess.Move.from_uci(pair["move_uci"]), None
+        sig = features.signature(board, self.color)
+        if match.consult_on and match.material_uneven(board, self.color) == "material":
+            why = "material is uneven: this move is asked"
+        elif move not in board.legal_moves:
+            why = "not legal here"
+        else:
+            san, after = board.san(move), board.copy()
+            after.push(move)
+            try:
+                if board.can_claim_draw() or after.can_claim_draw() or after.is_game_over():
+                    why = "a draw claim or the end of the game is in reach: Claude decides"
+                elif proof.live(sig["phase"]) and proof.shadow(board, san)["proof_shadow_fired"]:
+                    why = "the move proof would send it back"
+                elif self.memory_on and san in guard.refuted(self.retriever.memory, board):
+                    why = "the veto would send it back"
+            except Exception as e:   # a check that cannot be made: ask
+                why = f"check failed ({type(e).__name__}: {e})"
+        if why:
+            match.log_file(f"[premove] {pair['reply']} -> {pair['move']} (from move {listed['move']}) not played: {why}")
+            self.state["premove_skipped"] = dict(move=board.fullmove_number, reply=pair["reply"], san=pair["move"], why=why)
+            return None
+        match.move_phase = sig["phase"]
+        self.note_phase(board, sig)
+        match.log(f"\n--- Move {board.fullmove_number}: premove, no call ---")
+        match.log_file(f"[premove] {pair['reply']} -> {san} (from move {listed['move']})")
+        self.state["premove_played"] = dict(ply=len(board.move_stack) + 1, move=board.fullmove_number, reply=pair["reply"], san=san)
+        self.save_state()
+        plan = self.state.get("active_plan")
+        return move, dict(phase=sig["phase"], effort=None, attempts=0, prompt_tokens=0, retrieved=[], cited=[], self_eval=None, trend=None, why=None,
+                          reason=f"premove: listed at move {listed['move']} as the answer to {pair['reply']}", plan=plan["id"] if plan else None,
+                          premove=True, premove_from_ply=listed["ply"], premove_from_move=listed["move"], premove_reply=pair["reply"],
+                          memory=self.memory_on, seconds=0.0, tokens_in=0, tokens_out=0, cost=0.0)
+
+    def next_call(self, board):   # the {effort, model} Claude chose for this move at its last asked move, else the default
+        chosen = self.state.get("next_call")
+        if chosen and chosen["ply"] + 2 == len(board.move_stack) + 1:
+            return dict(effort=chosen["effort"], model=chosen["model"])
+        return dict(match.CHOICE_DEFAULT)
+
+    def consult_reason(self, board, sig, san, reply):
+        """Why the medium answer `san` gets a second look at the top call, or None: 'not_sure' = it does not say <sure>yes</sure>;
+        'middlegame_critical' = a middlegame move that critical() names, while fewer than one in CONSULT_SHARE middlegame moves
+        have been consulted for that (self.consult_what = what it named; self.consult_skipped = named, but over that share)."""
+        self.consult_what = self.consult_skipped = None
+        if not is_sure(reply):
+            return "not_sure"
+        if sig["phase"] != "middlegame":
+            return None
+        count = self.state.setdefault("consult", dict(middlegame=0, critical=0))
+        count["middlegame"] += 1
+        what = critical(board, san, self.color)
+        if not what:
+            return None
+        if count["critical"] >= (count["middlegame"] + match.CONSULT_SHARE - 1) // match.CONSULT_SHARE:   # one in CONSULT_SHARE, rounded up
+            self.consult_skipped = what
+            return None
+        count["critical"] += 1
+        self.consult_what = what
+        return "middlegame_critical"
+
+    def draw_open(self, board):   # may Claude offer a draw at this move? (the named game, from the named move, one offer in DRAW_EVERY moves)
+        last = self.state.get("draw_offered")
+        return (match.draw_from is not None and board.fullmove_number >= match.draw_from
+                and (last is None or board.fullmove_number - last >= match.DRAW_EVERY))
+
     # --- one move -------------------------------------------------------------------------------------------
     def choose_move(self, board, tries=3):
         """Ask Claude for a move; returns (move or None, info for moves_<i>.jsonl)."""
@@ -242,15 +394,54 @@ class GameBoard:
         prompt = self.prompt(board, sig, result["packed"], shown, result.get("slot") or (), outcomes.block(ahead, targets.block(target)))
         if target and not target.get("kept"):
             prompt += "\n<target>accept, to keep the target above as your plan across the next moves; or decline</target>"
+        played = self.state.get("premove_played")
+        if played and played["ply"] + 2 == len(board.move_stack) + 1:   # my last move was a premove: say so
+            prompt += f"\n\nYour premove {played['san']} was played against {played['reply']} without asking you."
+        may_draw = self.draw_open(board)
+        if self.state.get("draw_offered") == board.fullmove_number:   # the offer made in this position was declined (match.play_game asks again)
+            prompt += DRAW_DECLINED
+        call, escalated, calls, base = None, None, [], prompt
+        if match.choice_on:   # this call is the one Claude chose (match.call_allowance); the same prompt, plus the lines about the choice
+            call = self.next_call(board)
+            match.move_big = match.call_allowance(call)
+            prompt = base + choice_lines(call)
+        consulted = uneven = None
+        self.consult_what = self.consult_skipped = None
+        if match.consult_on:   # medium first; the top call instead when material is uneven, or after it when the answer or the position asks for it
+            uneven = match.material_uneven(board, self.color)
+            call = dict(match.CHOICE_TOP) if uneven == "material" else dict(match.CONSULT_BASE)
+            match.move_big = match.call_allowance(call)
+            prompt = base + ("" if uneven == "material" else SURE_LINE)
         prompt_tokens = memory.estimate_tokens(prompt)
         legal = [board.san(m) for m in board.legal_moves]
         spent = dict(seconds=0.0, tokens_in=0, tokens_out=0, cost=0.0)
-        for attempt in range(1, tries + 1):
-            match.log(f"\n--- Move {board.fullmove_number}, attempt {attempt} ({sig['phase']}, effort {match.move_effort(EFFORT[sig['phase']])}, "
+        for attempt in range(1, tries + 1 + bool(call)):   # an escalation is one more question, not a failed attempt
+            match.log(f"\n--- Move {board.fullmove_number}, attempt {attempt} ({sig['phase']}, effort {match.move_effort(EFFORT[sig['phase']])}"
+                      + (f", {call['model']}" if call else "") + ", "
                       f"prompt ~{prompt_tokens} tokens) ---")
             reply = match.ask_move(prompt, effort=EFFORT[sig["phase"]])
             spent = {k: spent[k] + match.last_call.get(k, 0) for k in spent}
             match.log(reply)
+            if call:
+                calls.append(dict(call, **{k: match.last_call.get(k, 0) for k in ("seconds", "tokens_out", "cost")}))
+                if match.choice_on and not escalated and call != match.CHOICE_TOP and asked_escalation(reply):   # the same position, once, at what Claude names
+                    to = chosen_call(reply)
+                    to = dict(match.CHOICE_TOP) if not to or to == call else to
+                    escalated, call = {"from": call, "to": to}, to
+                    match.move_big = match.call_allowance(call)
+                    prompt = base + choice_lines(call, escalated=True)
+                    match.log_file(f"[escalate] move {board.fullmove_number}: {escalated['from']['effort']}/{escalated['from']['model']} -> {to['effort']}/{to['model']}")
+                    continue
+            if match.consult_on and not consulted and call != match.CHOICE_TOP:   # the medium answer: does it stand, or does the top call look again?
+                first = "resign" if match.may_resign(board) and resigned(reply) else "draw" if may_draw and offered_draw(reply) else reply_move(reply, legal)
+                why = "resign_or_draw" if first in ("resign", "draw") else self.consult_reason(board, sig, first, reply) if first else None
+                if why:
+                    consulted = dict(why=why, what=self.consult_what, first=first, first_reason=parse_reply(reply).get("reason") or None)
+                    call = dict(match.CHOICE_TOP)
+                    match.move_big = match.call_allowance(call)
+                    prompt = base + first_opinion(first, consulted["first_reason"])
+                    match.log_file(f"[consult] move {board.fullmove_number}: {why}" + (f" ({self.consult_what})" if self.consult_what else "") + f"; first opinion {first}")
+                    continue
             if match.may_resign(board) and resigned(reply):   # nothing else looks at a resignation: the game ends (match.play_game)
                 parsed = parse_reply(reply)
                 a = parsed.get("assessment") or {}
@@ -258,6 +449,14 @@ class GameBoard:
                 return match.RESIGN, dict(phase=sig["phase"], effort=match.move_effort(EFFORT[sig["phase"]]), attempts=attempt, prompt_tokens=prompt_tokens,
                                           resigned=True, self_eval=a.get("eval"), trend=a.get("trend"), why=a.get("why"),
                                           reason=parsed.get("reason") or None, memory=self.memory_on, **spent)
+            if may_draw and offered_draw(reply):   # nothing else looks at an offer: the opponent answers it (match.play_game)
+                parsed = parse_reply(reply)
+                a = parsed.get("assessment") or {}
+                self.state["draw_offered"] = board.fullmove_number
+                self.save_state()
+                return match.DRAW, dict(phase=sig["phase"], effort=match.move_effort(EFFORT[sig["phase"]]), attempts=attempt, prompt_tokens=prompt_tokens,
+                                        draw_offered=True, self_eval=a.get("eval"), trend=a.get("trend"), why=a.get("why"),
+                                        reason=parsed.get("reason") or None, memory=self.memory_on, **spent)
             san = reply_move(reply, legal)
             if san:
                 settled = None
@@ -318,6 +517,27 @@ class GameBoard:
                 if checked:
                     info.update(first_move=checked["first"], safety_changed=checked["changed"], safety_forcing=checked["forcing"],
                                 safety_asked=checked["asked"], safety_danger=checked["danger"])
+                if match.consult_on:   # how this move was decided: at medium, at the top call by rule, or by the top call after a first opinion
+                    info.update(model=call["model"], calls=calls, consult="forced_material" if uneven == "material" else consulted["why"] if consulted else None)
+                    if consulted:
+                        info.update(consult_what=consulted["what"], consult_first=consulted["first"], consult_first_reason=consulted["first_reason"],
+                                    consult_move=reply_move(reply, legal), consult_agreed=consulted["first"] == reply_move(reply, legal))
+                    if uneven == "recapture":
+                        info["consult_not_forced"] = uneven
+                    if self.consult_skipped:
+                        info["consult_skipped"] = self.consult_skipped
+                if call and match.choice_on:   # the call this move was decided with, and Claude's choice for its next move
+                    chosen = chosen_call(reply)
+                    info.update(model=call["model"], next_call=chosen, escalated=escalated, calls=calls)
+                    self.state["next_call"] = dict(ply=len(board.move_stack) + 1, **chosen) if chosen else None
+                    match.log_file(f"[next call] {chosen['effort']}/{chosen['model']}" if chosen else "[next call] none chosen: default")
+                if match.premoves_on(board):   # what Claude listed for the opponent's replies to this move, used or not (state: for the next move)
+                    good, bad = listed_premoves(parsed.get("premoves"), board, san) if reply_move(reply, legal) == san else ([], ["(the move was changed)"])
+                    info.update(premoves=[dict(reply=p["reply"], move=p["move"]) for p in good], premoves_not_valid=bad)
+                    self.state["premoves"] = dict(ply=len(board.move_stack) + 1, move=board.fullmove_number, pairs=good) if good else None
+                    if good or bad:
+                        match.log_file("[premoves listed] " + ("; ".join(f"{p['reply']}: {p['move']}" for p in good) or "none valid")
+                                       + (f" | not valid: {'; '.join(bad)}" if bad else ""))
                 match.log_file(f"[reason] {info['reason'] or '(none given)'}")
                 if self.lessons is not None:
                     try:
@@ -380,6 +600,14 @@ PHASE_NOTES = {
 
 RESIGN_LINE = ("\nYou may resign instead of moving: answer <move>resign</move> if you believe the position is lost, with no "
                "realistic draw or perpetual check. The decision is yours; say why in <reason>.")
+
+DRAW_LINE = ("\nYou may offer a draw instead of moving: answer <move>draw</move> if you believe the position is a draw with correct "
+             "play. Say why in <reason>. If the offer is declined you will be asked for a move in the same position.")
+DRAW_DECLINED = "\n\nYour draw offer was declined; play a move."
+
+PREMOVE_LINE = ("\n<premoves>OPP_REPLY: MY_MOVE; OPP_REPLY: MY_MOVE</premoves> (optional, after <move>; SAN, at most 3 pairs): if you have "
+                "already decided your answer to specific opponent replies, list them here; that answer will be played without "
+                "asking you again. List only answers you are sure of.")
 
 ANSWER = """Answer in this format. Only <move> is required.
 <scan>opportunities from the opponent's last move, or none</scan>

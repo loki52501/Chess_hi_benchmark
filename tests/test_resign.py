@@ -18,7 +18,7 @@ def prompt_of(gb, board):
 def test_the_resign_option_is_in_the_prompt_only_from_the_named_move_of_the_named_game(tmp_path, monkeypatch):
     monkeypatch.setattr(match, "GAMES_DIR", str(tmp_path))
     gb = gameboard.GameBoard(1, chess.BLACK, retriever=retrieval.Retriever())
-    assert match.RESIGN_FROM == {52: 61, 53: 1} and match.resign_from is None
+    assert match.RESIGN_FROM == {52: 61, 53: 1, 54: 1, 55: 1, 56: 1, 57: 1, 58: 1} and match.resign_from is None
     plain = prompt_of(gb, board_at_move(61))
     assert "resign" not in plain                                   # no game names the option: the prompt is what it was
     monkeypatch.setattr(match, "resign_from", 61)

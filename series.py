@@ -155,6 +155,11 @@ def run_game(state, i, learn_on=True, drills_on=True):
         write_status(state, i)
         match.MEMORY = not game["control"]
         match.move_big = match.big_allowance(i)   # the larger thinking allowance, for the PLAY only
+        match.rule_draws = i in match.RULE_DRAWS       # threefold repetition and the 50-move rule end this game
+        match.premove_from = match.PREMOVE_FROM.get(i) # premoves, the same way
+        match.consult_on = i in match.CONSULT_GAMES    # medium, with the top call by rule or as a second look
+        match.choice_on = i in match.CHOICE_GAMES      # Claude chooses the effort and model of its moves
+        match.draw_from = match.DRAW_FROM.get(i)       # the draw offer, the same way
         match.resign_from = match.RESIGN_FROM.get(i)   # the resign option, from that move on (None: no such option)
         safety_default = match.SAFETY_CHECK
         match.SAFETY_CHECK = bool(game["safety_check"])   # a game is played under what its row says: a game resumed mid-way
@@ -164,6 +169,11 @@ def run_game(state, i, learn_on=True, drills_on=True):
             match.MEMORY = True   # only the PLAY is without memory: the review, postmortem and drill run as normal
             match.move_big = None
             match.resign_from = None
+            match.draw_from = None
+            match.choice_on = False
+            match.consult_on = False
+            match.premove_from = None
+            match.rule_draws = False
             match.SAFETY_CHECK = safety_default
         save(state)
     write_status(state, i, step="review")   # every game is reviewed, also without learning (metrics need it)

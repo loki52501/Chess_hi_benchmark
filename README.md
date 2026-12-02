@@ -34,6 +34,10 @@ lessons from game to game make Claude win more?**
   resigned at move 66** (option offered from move 61). Accuracy 91.9, 2 Mistakes, 8 Inaccuracies, 0 Blunders; level by
   the engine until 37...Qf6, then a lost queen ending against an a-pawn. Eval correlation 0.91 but the size understated
   (−0.7 to −2.1 while the engine went to −8). Cost $87.80, 12.1 h, 4.3M output tokens. Series total: control 0/0/10.
+- **Games 53–55** ([`reports/GAMES_53_55.md`](reports/GAMES_53_55.md)): memory + max effort **drew with Stockfish
+  2720** (game 53, threefold repetition, eval MAE 0.77, $143.88). Self-chosen effort (medium) lost to 2620 in 38 moves
+  (game 54, $2.62). A medium-plus-max "consult" scheme was a pawn down by move 15 in game 55, which the user stopped
+  at move 23. Series record: memory 13 / 3 / 28 (44 games).
 
 ## Evaluation metrics
 
@@ -107,6 +111,11 @@ against simply re-asking the same prompt, because a re-ask alone changes the mov
 | Resign option (`match.RESIGN_FROM`, game 52 move 61+) | Claude declined at 61–65 ("a perpetual is realistic"), resigned at 66 with a correct line | Game 52 only |
 | Safety-check resume fix (`series.py`) | A resumed game now keeps its recorded setting | Fix |
 | Replay from a checkpoint (game 51r) | Won from the position lost in game 51 | Separate record, no learning |
+| Resign option from move 1 (games 53+) | Game 54: resigned at 38 with a correct line | Live |
+| Draw option + standard threefold / 50-move rules | Game 53 drawn by threefold repetition vs 2720 | Live |
+| Premoves (up to 3 predicted reply pairs, no new call) | 7 plies in game 54, 1 in game 55 | Live |
+| Effort chosen by Claude (game 54) | Chose medium throughout; lost, $2.62 | Game 54 only |
+| Consult scheme: medium, max when material is unequal or on a capture / unsure / resign-draw | `<sure>` 14/14 yes (never triggered); capture trigger saved ~1.6 pawns once | Game 55 (stopped) |
 
 ## Running it
 

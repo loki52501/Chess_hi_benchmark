@@ -2995,6 +2995,109 @@ changelog:
   schema_version: 13
   change: 'user entry P144 (Plan) added from the user''s sentence: "the lesson should not be greedy on getting pieces,
     should have endgame in mind, where claude can win"'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'postmortem of game 53: check failed (answer kept): the game had both kinds of items: at least one change
+    must come from my own mistakes (M/S) and one from the opponent''s moves (G/X/P); added P145 (PassedPawnPlan)
+    [M1, endgame_technique]: release a stalemated enemy king by giving up my frozen rook pawn; example for P144
+    [M2, plan_execution]; trigger_code of P99 rejected (''queens_off and my_overloaded_defender''): it is true in
+    only 0.48% of the logged positions (under 0.5%): it is fitted to its examples - generalise it; good decision
+    78.Kf2 (Great, +48.93): confidence up for P144, I01; positive example on P144; good decision 76.Kxf2 (Great,
+    +41.57): confidence up for O01, I08; positive example on O01; good decision 74.Ke2 (Great, +40.36): confidence
+    up for I08, I01; positive example on I08; opening: added OL51 (23 plies, win% 30.63)'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'drill 53/11 attempt 1: added P146 (PiecePlay) [D1, pattern_missed]: fix the piece a pawn can hit before
+    starting play elsewhere; lesson D1 stored under P146 with its position'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'examples: filled position data and teaching fields for 1 examples from the puzzle, transfer and review
+    files'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'assessment of drill 53/11: reworded P146 [A1, plan_execution]: phase, how_to_use - Stored as middlegame-only
+    although its drill was an opening position, so it cannot be retrieved in its own phase; the text does not say
+    why adding defenders fails.; retrieval miss P37 [A1, retrieval_miss]'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'drill 34/34 transfer test r3: added P147 (Prophylaxis) [T1, invariant_broken]: when material up with
+    no concrete threat, make a safe waiting move instead of putting a piece on a loose square; reworded P105 [T2,
+    plan_execution]: how_to_use - The entry was shown, but a slow king move was played while a queen-escorted enemy
+    passer stood on its sixth rank. The capture that gave back the piece, the only near-equal move, was never considered.;
+    example for P105 [T2, plan_execution]'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'examples: filled position data and teaching fields for 1 examples from the puzzle, transfer and review
+    files'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'drill 35/26 transfer test r3: added P148 (PawnStructurePlan) [T1, imbalance_misjudged]: secure outpost
+    and backward pawn pressure over a queen-distancing grab; example for PT05 [T1, imbalance_misjudged]'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'examples: filled position data and teaching fields for 1 examples from the puzzle, transfer and review
+    files'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'drill 49/20 transfer test r3: reworded P137 [T1, plan_execution]: how_to_use - The entry was shown but
+    not used. I played the right kind of move for an invented defensive reason. I did not count who already guarded
+    the square I thought was threatened, and I missed the real point: finish development and free the rook that
+    the undeveloped minor piece shuts in.; example for P137 [T1, plan_execution]; reworded PT15 [T2, pattern_missed]:
+    how_to_use - The entry was shown but not used. I decided the exchange was lost after checking only plain rook
+    retreats. I never checked a pawn offer that diverts the bishop, followed by a rook move with check that saves
+    both rooks.; example for PT15 [T2, pattern_missed]'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'examples: filled position data and teaching fields for 2 examples from the puzzle, transfer and review
+    files'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'postmortem of game 54: check failed (answer kept): the game had both kinds of items: at least one change
+    must come from my own mistakes (M/S) and one from the opponent''s moves (G/X/P); example for I08 [M1, invariant_broken];
+    example for PT03 [M1, invariant_broken]; example for P144 [M2, imbalance_misjudged]; example for I05 [M2, imbalance_misjudged];
+    good decision 15.bxc3 (Best, +5.98): confidence up for P144, I01; positive example on P144; good decision 16.cxb2
+    (Best, +5.12): confidence up for OP07, I01; positive example on OP07; opening: added OL52 (24 plies, win% 51.93)'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'drill 54/25 attempt 1: example for I08 [D1, invariant_broken]; example for P81 [D2, imbalance_misjudged];
+    lesson D1 stored under I08 with its position; lesson D2 stored under P81 with its position'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'drill 54/25 transfer test 1: position linked to I06 (not retrieved there); position linked to P28 (not
+    retrieved there); position linked to P75 (not retrieved there); position linked to P05 (not retrieved there)'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'drill 54/25 transfer test 1: retrieval miss P75 [T1, retrieval_miss]; reworded P75 [T1, retrieval_miss]:
+    index - The position fits P75 exactly: my queen is attacked by a pawn while a minor piece is attacked and pinned.
+    The entry was not among those shown because its only required tag, open_file, is too broad, and its boost tags
+    did not lift it above the more general entries. Requiring piece_undefended and boosting tags that mark this
+    attacked-and-pinned-pieces pattern ties it to positions where several of my units are attacked at once.; trigger_code
+    of I06 rejected (''(back_rank_weak or king_exposed) and open_file_to_my_king''): it is false in the entry''s
+    own example (game 54, move ?); not true there: king_exposed, open_file_to_my_king; trigger_code of P05 rejected
+    (''open_file and back_rank_weak''): it is false in the entry''s own example (game 54, move ?); not true there:
+    back_rank_weak; trigger_code of P75 rejected (''my_piece_attacked_by_lower and material_up and open_file''):
+    it is false in the entry''s own example (game 54, move ?); not true there: material_up'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'examples: filled position data and teaching fields for 6 examples from the puzzle, transfer and review
+    files'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'drill lessons marked on their stored positions: P105, P137, PT15'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'drill 51/35 transfer test r3: reworded P142 [T1, plan_execution]: how_to_use - The test showed that stepping
+    the king off the battery line wasted a tempo against a threat worth under 10 win%. Attacking the rear piece
+    of the battery, which was the only guard of the front piece, won the exchange: every discovered check left two
+    enemy pieces hanging.; example for P142 [T1, plan_execution]; reworded I01 [T2, plan_execution]: how_to_use
+    - The test showed that guarding a rook attacked by a knight saved nothing, because the knight simply took it
+    and won the exchange. The old wording told me to guard in place before any retreat. It must first compare the
+    attacker''s value with the attacked unit''s value, and check each retreat square on the board.; example for
+    I01 [T2, plan_execution]'
+- date: '2026-12-02'
+  schema_version: 13
+  change: 'examples: filled position data and teaching fields for 2 examples from the puzzle, transfer and review
+    files'
 classes:
   Concept:
     parent: null
@@ -3181,14 +3284,16 @@ invariants:
   - middlegame
   - endgame
   applies_when: always; above all when I save an attacked piece with a move that also attacks an enemy piece
-  how_to_use: Before moving, list every unit of mine the enemy attacks now and every unit of mine that is unguarded.
-    If an attacked unit is unguarded, then first list every move that guards it where it stands, and among them
-    every move that also attacks an enemy piece, the queen above all; if one exists, play it before any retreat.
-    Only if none exists, move the unit, and list every enemy move that hits it on its new square with tempo; reject
-    the square if one exists. Check what each of my pieces really guards from its new square, since my own pieces
-    may block the line. Secure all loose units before any capture or attack. If my move captures or attacks, then
-    list the opponent's replies that save its piece and still hit my loose units, and count a gain only if every
-    reply loses material for the opponent.
+  how_to_use: 'Before moving, list every unit of mine the enemy attacks now. Next to each, write its cheapest attacker
+    and its guards, counted from the board, and list every unit of mine that is unguarded. If the cheapest attacker
+    is worth less than the attacked unit, then guarding it does not save it: capture the attacker, or move the unit.
+    List every square it can reach and check each one on the board, not from memory. Prefer a square where it stays
+    guarded, keeps or adds pressure, and cannot be hit again with tempo. Only if the attacker is worth at least
+    as much as the unit, and guards would match attackers, may I guard it where it stands. Among guarding moves,
+    prefer one that also attacks an enemy piece. Check what each of my pieces really guards from its new square,
+    since my own pieces may block the line. Secure all loose units before any capture or attack. If my move captures
+    or attacks, then list the opponent''s replies that save its piece and still hit my loose units, and count a
+    gain only if every reply loses material for the opponent.'
   check: after my move, is every one of my pieces either defended or not attacked?
   on_fail: choose another move, or defend or move the loose piece first
   index:
@@ -3198,15 +3303,15 @@ invariants:
   stats:
     mine:
       used: 20
-      missed_chance: 19
+      missed_chance: 20
     theirs:
       defended: 2
       suffered: 36
-    retrieved: 2574
-    cited: 2347
-    helped: 2065
+    retrieved: 2689
+    cited: 2460
+    helped: 2159
     retrieval_misses: 0
-    confidence: 0.65
+    confidence: 0.8
   examples:
   - move: 8
     fen: rn1qk2r/ppp1bppp/2b1pn2/6B1/3PN3/3B1N2/PPP2PPP/R2Q1RK1 b kq - 6 8
@@ -4541,6 +4646,39 @@ invariants:
     - piece_undefended
     material: KQRRBNP-KQRRBBP
     pawns: P:a2,b2,c2,d4,f2,g2,h2|p:b4,c6,d5,f6,g5,h7
+  - move: 45
+    fen: 6k1/pNR5/3r1ppp/3P4/1r6/3R1K2/6P1/8 b - - 0 45
+    side: mine
+    note: 'The rook on d6 was attacked by the knight on b7. I guarded it with 45...Rbb6 (7.2%), wrongly believing
+      it had no retreat. White won the exchange anyway: 46.Re3 Kf8 47.Nxd6 Rxd6. Best was 45...Rdb6 (10.4%), stepping
+      to b6, where the b4 rook guards it and both rooks stand on the b-file: 46.d6 Rb3 47.Rxb3 Rxb3+ 48.Ke4 Rb4+
+      49.Kd5 keeps both rooks active. 45...Rxb7 (7.9%), removing the attacker, came second.'
+    game: 51
+    mover: black
+    phase: endgame
+    tags:
+    - enemy_passed_pawn
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - isolated_pawn_mine
+    - my_passed_pawn
+    - open_file
+    - open_file_to_enemy_king
+    - open_file_to_my_king
+    - piece_undefended
+    - queens_off
+    material: KRRP-KRRNP
+    pawns: P:d5,g2|p:a7,f6,g6,h6
+    played: Rdb6
+    played_win: 9.3
+    punishment: after 45...Rdb6 46. d6 Rb3 47. Rxb3 Rxb3+ 48. Ke4 f5+ 49. Kd4
+    right: Rdb6
+    right_win: 9.3
+    reason: 'The engine''s line after Rdb6 is exactly the student''s main line: 46.d6 Rb3 47.Rxb3 Rxb3+ 48.Ke4 f5+
+      49.Kd4. The doubled rooks let Black play ...Rb3, which is guarded by the b6 rook and attacks Rd3. This forces
+      off the rook that backs the d-pawn, with check, and then ...f5+ pushes the White king back. Both of the student''s
+      claims are verified: Rb3 attacks d3, and Rxb3+ gives check. Rdb6 scores 9.3%, slightly above the engine''s
+      top choice, Rxb7, at 8.3%. In the engine lines, Black''s other main resource is to take on '
 - id: I02
   class: Invariant
   name: answer forcing moves
@@ -5224,9 +5362,9 @@ invariants:
     theirs:
       defended: 0
       suffered: 7
-    retrieved: 673
-    cited: 212
-    helped: 181
+    retrieved: 674
+    cited: 213
+    helped: 182
     retrieval_misses: 2
     confidence: 0.55
   examples:
@@ -5506,15 +5644,15 @@ invariants:
   stats:
     mine:
       used: 0
-      missed_chance: 1
+      missed_chance: 2
     theirs:
       defended: 0
       suffered: 6
-    retrieved: 386
-    cited: 251
-    helped: 236
+    retrieved: 402
+    cited: 267
+    helped: 247
     retrieval_misses: 1
-    confidence: 0.2
+    confidence: 0.15
   examples:
   - move: 41
     fen: 8/ppR2kp1/3rNp1p/3P4/1r6/1P1R4/5KP1/8 b - - 1 41
@@ -5604,6 +5742,32 @@ invariants:
       queen on d7 protects it. After that White cannot make progress cheaply (38. Qb7 Ke8 39. Nb3 c5 40. e5). This
       is Black''s best defence, and every other move lets White promote with 37. a8=Q at about 8–9% for Black. Verified:
       Na6 -> queen_attacked: after 36...Na6 the queen on b8 is attacked by the knight on a6; N'
+  - move: 25
+    fen: 2r2rk1/5ppp/2b1pn2/2q5/P1Q5/4PN1P/N4PP1/R1R3K1 b - - 0 25
+    side: mine
+    played: Qxc4
+    played_win: 35.18
+    right: Qa5
+    right_win: 49.26
+    punishment: after 25...Qxc4 26. Rxc4 Bb7 27. Rxc8 Rxc8 28. Nb4 Rc4 29. Rb1
+    note: White's a4 passer was guarded only by the queen. My queen trade removed both that guard and my own best
+      attacker of the pawn. After it, my pieces were busy on the c-file and the passer was free to advance. Attacking
+      the passer with the queen (25...Qa5) forced White to defend it with Qb4, and 26...Qxa4 removed it. While the
+      enemy passer is weakly guarded, a move that attacks it beats a trade that leaves it alive.
+    reason: 'engine line: 25...Qa5 26. Qb4 Qxa4 27. Ne5 Bd7'
+    game: 54
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - enemy_passed_pawn
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - open_file
+    - piece_undefended
+    - same_side_castling
+    material: KQRRBNP-KQRRNNP
+    pawns: P:a4,e3,f2,g2,h3|p:e6,f7,g7,h7
   trigger_code: enemy_passed_pawn
 - id: I06
   class: Invariant
@@ -5766,7 +5930,33 @@ invariants:
     - same_side_castling
     material: KQRBP-KQRBP
     pawns: P:a2,d4,e5,f2,g2,h2|p:a6,c4,d5,e6,f5,h7
-  trigger_code: (back_rank_weak or king_exposed) and open_file_to_my_king
+  - fen: 2r2rk1/5ppp/p1bqpn2/3p4/P1n5/1Q2PN1P/N4PP1/R1R2BK1 b - - 8 21
+    game: 54
+    note: 'The best moves (h6, h5, g6) are all small pawn moves that give the king air. They do not try to protect
+      c4. The engine is happy to let White take: in all three top lines play continues 22. Bxc4 dxc4 23. Rxc4 Bxf3
+      24. Rxc8 Rxc8 25. gxf3, scoring about 58% for Black. In that line White wins a pawn, but the pawn cover around
+      White''s king is broken. With luft already made, Black''s own king is safe from back-rank tricks while the
+      c- and d-files open. The engine lines only reach move 25, so they do not show the exact fol'
+    played: Qc5
+    right: h6
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - isolated_pawn_enemy
+    - isolated_pawn_mine
+    - open_file
+    - same_side_castling
+    material: KQRRBNNP-KQRRBNNP
+    pawns: P:a4,e3,f2,g2,h3|p:a6,d5,e6,f7,g7,h7
+    played_win: 45.6
+    punishment: after 21...Ne5 22. Nxe5 Qxe5 23. Bxa6 Ra8 24. Nb4 Bd7 25. Bb7
+    right_win: 58.4
+    reason: 'The three top moves are all luft moves: h6, h5 and g6, separated by less than 1 win%. That shows the
+      point is the back rank. Once Black''s king has an escape square, the c-file tactics around the knight on c4
+      stop working for White. The engine''s main line goes 22. Bxc4 dxc4 23. Rxc4 Bxf3 24. Rxc8 Rxc8 25. gxf3. White
+      wins the pawn back, but the pieces only trade off, and Black''s back rank is no longer a target. After h6
+      the engine expects White not to take at all: 22. Qb4 Qd7 23. a5 Rb8 24. Qe1 Rfc8 25. Nc3. Black k'
 - id: I07
   class: Invariant
   name: no forkable or pinned majors
@@ -5789,9 +5979,9 @@ invariants:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 207
-    cited: 67
-    helped: 56
+    retrieved: 210
+    cited: 68
+    helped: 57
     retrieval_misses: 0
     confidence: 0.5
   examples: []
@@ -5840,15 +6030,15 @@ invariants:
   stats:
     mine:
       used: 22
-      missed_chance: 22
+      missed_chance: 24
     theirs:
       defended: 1
       suffered: 47
-    retrieved: 2561
-    cited: 2210
-    helped: 1920
+    retrieved: 2676
+    cited: 2320
+    helped: 2012
     retrieval_misses: 2
-    confidence: 0.6
+    confidence: 0.3
   examples:
   - game: 1
     move: 8
@@ -9259,6 +9449,96 @@ invariants:
     - open_file_to_my_king
     material: KQRRBNP-KQRRBBP
     pawns: P:a3,b2,b4,d4,f2,g2|p:c6,d5,f6,h5
+  - game: 53
+    move: 74
+    fen: 8/8/8/8/1N6/3k1p1p/5P2/5n1K b - - 15 74
+    side: mine
+    right: Ke2
+    right_win: 99.56
+    note: '74.Ke2 worked (Great: win% 99.56, 40.36 better than the next-best move)'
+    reason: 'Nb4+ left f2 loose. Ke2 hits it and guards Nf1, so Kg1 runs into h2+ Kh1 Kxf2 with White''s king frozen
+      on h1, and Nd3 loses the knight. What remains is a mating net, where the only thing to watch is stalemate..
+      engine line: 74...Ke2 75. Nd5 Kxf2 76. Nf4 Kg3'
+    mover: black
+    phase: endgame
+    tags:
+    - enemy_king_exposed
+    - isolated_pawn_enemy
+    - isolated_pawn_mine
+    - minor_piece_endgame
+    - my_passed_pawn
+    - my_passer_6th
+    - open_file
+    - open_file_to_enemy_king
+    - open_file_to_my_king
+    - pawn_storm_toward_enemy_king
+    - queens_off
+    material: KNP-KNP
+    pawns: P:f2|p:f3,h3
+  - move: 24
+    fen: 2r2rk1/5ppp/Q1bqpn2/8/P1p5/4PN1P/N4PP1/R1R3K1 b - - 0 24
+    side: mine
+    played: Qc5
+    played_win: 30.79
+    right: Ra8
+    right_win: 49.54
+    punishment: after 24...Qc5 25. Rxc4 Bb7 26. Rxc5 Bxa6 27. Rxc8 Rxc8 28. Nb4
+    note: 'I called the c4 passer ''supported'', but nothing guarded it. Qa6 hit it on the diagonal and Rc1 hit
+      it on the file, so there were 2 attackers and 0 guards. 24...Qc5 added one guard, and that guard was my queen.
+      A queen guard counts for nothing when the cheaper attacker captures first: after 25.Rxc4 the rook hits my
+      queen with tempo, and Qxc4 loses the queen to Qxc4. Bb7 Rxc5 Bxa6 Rxc8 Rxc8 left me a pawn down against the
+      a-passer (50.0 -> 30.8). The pawn could not be held. The right idea was to let it go and get the a4 pawn back.
+      My Bc6 was pinned along the sixth rank to my Qd6 by Qa6, and it eyed a4. 24...Ra8 hits the pinning queen:
+      25.Qxc4 Bxa4 26.Nc3 Bc6 keeps the material level. Qa3 and Qb8 also step the queen off the pin line without
+      landing on a square a capture hits with tempo (all about 49.6).'
+    reason: 'When my only guard of an attacked pawn is my queen and the attacker is a rook, the pawn is lost. Spend
+      the move freeing my pinned piece so it can win back an enemy pawn. engine line: 24...Ra8 25. Qxc4 Bxa4 26.
+      Nc3 Bc6'
+    game: 54
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - enemy_passed_pawn
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - isolated_pawn_mine
+    - my_passed_pawn
+    - my_piece_pinned
+    - open_file
+    - piece_undefended
+    - same_side_castling
+    material: KQRRBNP-KQRRNNP
+    pawns: P:a4,e3,f2,g2,h3|p:c4,e6,f7,g7,h7
+  - move: 20
+    fen: 2rr2k1/5ppp/p1n1bn2/1pqp4/P7/4PN1P/1B2BPP1/RQ2R1K1 b - - 0 20
+    side: mine
+    note: '20...b4? unmasked the e2 bishop''s diagonal onto the loose a6 pawn: 21.Bxa6 Rc7 22.Rc1 Qd6 23.Bb5 won
+      it back, 47.8 -> 32.1. Claims refuted: ''b4 stops Ba3'' (passing, Ba3 gains White only ~3%) and ''keeps 45+''.
+      Best was 20...Ne4 (47.8): a pawn-proof outpost hitting f2 (verified).'
+    game: 54
+    played: b4
+    right: Ne4
+    punishment: after 20...b4 21. Bxa6 Rc7 22. Rc1 Qd6 23. Bb5 Rdc8 24. Ng5
+    lesson: true
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - isolated_pawn_mine
+    - open_file
+    - same_side_castling
+    material: KQRRBNNP-KQRRBBNP
+    pawns: P:a4,e3,f2,g2,h3|p:a6,b5,d5,f7,g7,h7
+    played_win: 47.2
+    right_win: 47.2
+    reason: 'Ne4 puts the knight on a central square that the d5 pawn protects, and it takes it off f6. In the engine
+      lines for other moves, White answers with Bxf6 gxf6, which breaks up the pawns in front of Black''s king.
+      After Ne4 that trade is gone, and the knight is active and hard to challenge. White''s usual reply is Bd3
+      (21.Bd3 Qb6 22.Nd4 Ne5, or 21.Bd3 Qe7 22.Rc1 Bf5). Play then turns to the queenside: White trades with axb5
+      axb5 and picks up the b5 pawn with Bxb5. The position stays about equal (47%).'
 opportunities:
 - id: O01
   class: Opportunity
@@ -9297,11 +9577,11 @@ opportunities:
     theirs:
       defended: 1
       suffered: 1
-    retrieved: 158
-    cited: 110
-    helped: 99
+    retrieved: 160
+    cited: 112
+    helped: 101
     retrieval_misses: 3
-    confidence: 0.7
+    confidence: 0.75
   examples:
   - move: 23
     fen: r3rbk1/p1pqn1p1/4N2p/1pp5/P3PB1N/1P1P2QP/2P5/R4RK1 b - - 0 23
@@ -9894,6 +10174,33 @@ opportunities:
 
       The engine does not show White holding the file, though. Black prepares ...Rb8 by first driving the queen
       away: 23...Ba3 24.Qd2 Rb8, or 23...Qb5 24.Qd2 Rb8. In t'
+  - game: 53
+    move: 76
+    fen: 8/8/8/8/1N6/5p2/4kP1p/5n1K b - - 1 76
+    side: mine
+    right: Kxf2
+    right_win: 93.61
+    note: '76.Kxf2 worked (Great: win% 93.61, 41.57 better than the next-best move)'
+    reason: 'Kxf2 wins White''s last pawn without stalemate. His king has no legal move, so every turn he must move
+      his knight, and the net of Kg3 with Nf2#, or Kh3 with Ng3#, follows. Stalemate is the only danger.. engine
+      line: 76...Kxf2 77. Nc2 Ng3+ 78. Kxh2 Nf5'
+    mover: black
+    phase: endgame
+    tags:
+    - enemy_king_exposed
+    - enemy_piece_undefended
+    - isolated_pawn_enemy
+    - isolated_pawn_mine
+    - minor_piece_endgame
+    - my_passed_pawn
+    - my_passer_6th
+    - open_file
+    - open_file_to_enemy_king
+    - open_file_to_my_king
+    - pawn_storm_toward_enemy_king
+    - queens_off
+    material: KNP-KNP
+    pawns: P:f2|p:f3,h2
 - id: O02
   class: Opportunity
   name: a defender removed
@@ -9914,9 +10221,9 @@ opportunities:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 187
-    cited: 124
-    helped: 102
+    retrieved: 188
+    cited: 125
+    helped: 103
     retrieval_misses: 0
     confidence: 0.6
   examples:
@@ -10014,9 +10321,9 @@ opportunities:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 198
-    cited: 57
-    helped: 50
+    retrieved: 199
+    cited: 58
+    helped: 51
     retrieval_misses: 0
     confidence: 0.3
   examples:
@@ -10076,7 +10383,7 @@ opportunities:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 72
+    retrieved: 73
     cited: 15
     helped: 14
     retrieval_misses: 1
@@ -10641,9 +10948,9 @@ opening:
     theirs:
       defended: 0
       suffered: 2
-    retrieved: 123
-    cited: 96
-    helped: 94
+    retrieved: 126
+    cited: 99
+    helped: 97
     retrieval_misses: 0
     confidence: 0.25
   examples:
@@ -11723,7 +12030,7 @@ opening:
     theirs:
       defended: 0
       suffered: 3
-    retrieved: 68
+    retrieved: 70
     cited: 55
     helped: 50
     retrieval_misses: 2
@@ -13146,9 +13453,9 @@ opening:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 0
-    cited: 0
-    helped: 0
+    retrieved: 1
+    cited: 1
+    helped: 1
     retrieval_misses: 0
     confidence: 0.5
   class: WhiteOpeningLine
@@ -13186,12 +13493,32 @@ opening:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 17
-    cited: 13
-    helped: 10
+    retrieved: 18
+    cited: 14
+    helped: 11
     retrieval_misses: 0
-    confidence: 0.3
-  examples: []
+    confidence: 0.35
+  examples:
+  - game: 54
+    move: 16
+    fen: 2r2rk1/1b3ppp/p1n1pn2/2qp4/P7/1Qp1PN1P/NP2BPP1/R3R1K1 b - - 1 16
+    side: mine
+    right: cxb2
+    right_win: 57.49
+    note: '16.cxb2 worked (Best: win% 57.49, 5.12 better than the next-best move)'
+    reason: 'cxb2 keeps the extra pawn; Qxb7 loses the exchange for White. engine line: 16...cxb2 17. Qxb2 Rb8 18.
+      Rab1 Qd6'
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - center_tension
+    - half_open_file_mine
+    - isolated_pawn_mine
+    - piece_undefended
+    - same_side_castling
+    material: KQRRBNNP-KQRRBNNP
+    pawns: P:a4,b2,e3,f2,g2,h3|p:a6,c3,d5,e6,f7,g7,h7
 - class: OpeningPrinciple
   name: reroute the buried bishop and dissolve the enemy pawn wedge
   phase:
@@ -13964,9 +14291,9 @@ opening:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 1
-    cited: 1
-    helped: 1
+    retrieved: 2
+    cited: 2
+    helped: 2
     retrieval_misses: 0
     confidence: 0.3
   class: BlackOpeningLine
@@ -15360,6 +15687,200 @@ opening:
     confidence: 0.5
   class: OpeningLine
   examples: []
+- id: OL51
+  name: my opening as black
+  phase:
+  - opening
+  applies_when: the moves so far follow this stored line (see moves)
+  how_to_use: follow the line while the opponent stays in it; at a deviation note, play the stored fix
+  moves:
+  - e5
+  - exd4
+  - Nc6
+  - Nf6
+  - Bb4
+  - Bxd2+
+  - O-O
+  - d5
+  - Nxd5
+  - Re8
+  - Bg4
+  - Be6
+  ideas: Against the Centre Game I took on d4, developed with tempo on the early queen (...Nc6, ...Nf6), pinned
+    with ...Bb4, castled, and broke with ...d5 to open lines while White's queen was exposed. ...Re8, ...Bg4 and
+    ...Be6 followed for pressure on the e-file.
+  outcome: 'game 53: win% 30.63 after the opening'
+  deviations:
+  - 'game 53: The review flagged no single opening move, but I left the opening at 30.6, so the line drifted worse.
+    The candidate to check with the engine is ...Bxd2+, which gave up the active bishop and helped White develop.
+    Keeping it with a retreat that holds the pin idea, before ...d5, is the alternative to test.'
+  side: black
+  index:
+    move_prefix:
+    - e4
+    - e5
+    - d4
+    - exd4
+    - Qxd4
+    - Nc6
+    - Qe3
+    - Nf6
+    - Bd2
+    - Bb4
+    - a3
+    - Bxd2+
+    - O-O
+    - Ne2
+    - d5
+    - exd5
+    - Nxd5
+    - Qc5
+    - Re8
+    - O-O-O
+    - Bg4
+    - Nf3
+    - Be6
+  stats:
+    mine:
+      used: 0
+      missed_chance: 0
+    theirs:
+      defended: 0
+      suffered: 0
+    retrieved: 0
+    cited: 0
+    helped: 0
+    retrieval_misses: 0
+    confidence: 0.3
+  class: OpeningLine
+  examples: []
+- class: PiecePlay
+  name: fix the piece a pawn can hit before starting play elsewhere
+  phase:
+  - opening
+  - middlegame
+  applies_when: one of my centralised pieces is already attacked by an enemy piece and an enemy pawn can advance
+    to attack it next move, while I am tempted by an active plan such as a pin or a king attack elsewhere
+  how_to_use: 'Before starting play on another wing, list your advanced pieces that an enemy pawn can attack in
+    one move. Adding a defender does not save such a piece: a pawn attacking a defended piece still costs the opponent
+    nothing. Trade the piece for an enemy piece now, retreat it to a square no pawn can reach, or stop the pawn
+    from advancing. Only then go after targets elsewhere.
+
+    '
+  index:
+    tags_required:
+    - opposite_castling
+    - open_file
+    tags_boost:
+    - open_file_to_enemy_king
+  id: P146
+  stats:
+    mine:
+      used: 0
+      missed_chance: 0
+    theirs:
+      defended: 0
+      suffered: 0
+    retrieved: 0
+    cited: 0
+    helped: 0
+    retrieval_misses: 0
+    confidence: 0.3
+  examples:
+  - game: 53
+    move: 11
+    fen: r1bqr1k1/ppp2ppp/2n5/2Qn4/8/P7/1PPNNPPP/2KR1B1R b - - 3 11
+    side: mine
+    note: 'Trigger: my centralised piece is attacked by an enemy piece and an enemy pawn can advance to hit it next
+      move, while I want to start a pin or attack. Distinguishing feature: the pawn advance is legal and not losing
+      for the opponent; if no pawn can reach an attacking square, the piece is safe and the active plan can go first.
+      Idea: The engine''s best move is 11...Ne5, at 50.5% against 34.7% for Qg5. In the main line White answers
+      12.Nc3, and Black exchanges the d5 knight with 12...Nxc3 13.Qxc3. The knight is traded b'
+    played: Qg5
+    right: Ne5
+    punishment: after 11...Qg5 12. c4 Bg4 13. cxd5 Bxe2 14. f4 Qxf4 15. Bxe2
+    lesson: true
+    mover: black
+    phase: opening
+    tags:
+    - back_rank_weak
+    - open_file
+    - open_file_to_enemy_king
+    - opposite_castling
+    material: KQRRBNNP-KQRRBNNP
+    pawns: P:a3,b2,c2,f2,g2,h2|p:a7,b7,c7,f7,g7,h7
+    played_win: 34.7
+    right_win: 50.5
+    reason: The engine's best move is 11...Ne5, at 50.5% against 34.7% for Qg5. In the main line White answers 12.Nc3,
+      and Black exchanges the d5 knight with 12...Nxc3 13.Qxc3. The knight is traded before White can attack it
+      again, so it never becomes a target. Only after that does Black play 13...Qg5 to pin the d2 knight against
+      the king on c1. After 14.h4 Qf4 15.Re1 the queen stays active on the same diagonal, and the position is equal.
+      The lines do not show any extra concrete threat from the knight on e5 beyond this sequenc
+- id: OL52
+  name: my opening as black
+  phase:
+  - opening
+  applies_when: the moves so far follow this stored line (see moves)
+  how_to_use: follow the line while the opponent stays in it; at a deviation note, play the stored fix
+  moves:
+  - d5
+  - Nf6
+  - e6
+  - c5
+  - Nc6
+  - Bd6
+  - Qxd6
+  - O-O
+  - a6
+  - Qxc5
+  - b5
+  - Bb7
+  ideas: Against White's Nf3/d4/Bf4 system I set up ...d5, ...e6, ...c5, ...Nc6 and ...Bd6 to trade off White's
+    active dark-squared bishop. I recaptured toward c5 with the queen after dxc5, then expanded on the queenside
+    with ...a6, ...b5 and ...Bb7 and castled short. This gave a comfortable, roughly level middlegame (51.9).
+  outcome: 'game 54: win% 51.93 after the opening'
+  deviations: []
+  side: black
+  index:
+    move_prefix:
+    - Nf3
+    - d5
+    - d4
+    - Nf6
+    - Bf4
+    - e6
+    - h3
+    - c5
+    - e3
+    - Nc6
+    - Nc3
+    - Bd6
+    - Bxd6
+    - Qxd6
+    - Be2
+    - O-O
+    - a3
+    - a6
+    - dxc5
+    - Qxc5
+    - O-O
+    - b5
+    - Re1
+    - Bb7
+  stats:
+    mine:
+      used: 0
+      missed_chance: 0
+    theirs:
+      defended: 0
+      suffered: 0
+    retrieved: 0
+    cited: 0
+    helped: 0
+    retrieval_misses: 0
+    confidence: 0.5
+  class: OpeningLine
+  examples: []
 middlegame:
 - id: P01
   class: AttackingPlan
@@ -15395,7 +15916,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 33
+    retrieved: 35
     cited: 13
     helped: 12
     retrieval_misses: 1
@@ -15784,7 +16305,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 143
+    retrieved: 144
     cited: 17
     helped: 14
     retrieval_misses: 0
@@ -15980,9 +16501,9 @@ middlegame:
     theirs:
       defended: 1
       suffered: 5
-    retrieved: 68
-    cited: 25
-    helped: 18
+    retrieved: 70
+    cited: 27
+    helped: 20
     retrieval_misses: 3
     confidence: 0.6
   examples:
@@ -16069,7 +16590,40 @@ middlegame:
       Nxf7 forks the rooks on d8 and h8, and White wins the exchange plus a pawn. Nxd7+ does what the student says:
       after 19...Rxd7 20. Nxa4 Qa5 21. Bxe6 fxe6 22. Nc3, White is a pawn up. But it scores 73.8% against 85.3%
       for Rbd1. It trades the strong e5 knight for the d7 bishop just to win the a4 pawn, while Rbd1 k'
-  trigger_code: open_file and back_rank_weak
+  - fen: r3r1k1/1p3p2/p2p1q2/P2PbN2/1Q4P1/R7/6PP/5R1K b - - 4 28
+    game: 54
+    note: Black is a pawn down (White has a5, d5, g4, g2, h2 against Black's a6, b7, d6, f7) and is worse in every
+      top line, at about 16–19 win%. The b7 pawn is not worth a rook move to guard. The claim check shows that if
+      Black passes, Qxb7 gains White only 0.7 win%. The best move, Rac8, puts the idle rook on the open c-file instead
+      of a defensive post. In the engine line 28...Rac8 29. Qxb7 Bf4 30. Raf3 Rc1 31. Rxc1 Bxc1, Black lets b7 go.
+      Black then uses the active rook and bishop to reach the first rank with Rc1 and trade
+    played: Rab8
+    right: Rac8
+    mover: black
+    phase: middlegame
+    tags:
+    - enemy_back_rank_weak
+    - enemy_passed_pawn
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - isolated_pawn_mine
+    - king_exposed
+    - locked_center
+    - open_file
+    - open_file_to_enemy_king
+    - open_file_to_my_king
+    - piece_undefended
+    - same_side_castling
+    material: KQRRBP-KQRRNP
+    pawns: P:a5,d5,g2,g4,h2|p:a6,b7,d6,f7
+    played_win: 17.0
+    punishment: after 28...Qg6 29. Qxb7 Rab8 30. Ne7+ Kg7 31. Qd7 Rxe7 32. Qxe7
+    right_win: 19.4
+    reason: 'Rac8 is the engine''s top move. It takes the open c-file and aims at White''s first rank. In both engine
+      lines Black lets White take on b7 (and even a6 in one line). Black then brings the bishop to f4, which covers
+      c1, and plays ...Rc1 to challenge or exchange White''s only back-rank defender, the f1 rook (…Rc1, Rxc1, Bxc1).
+      The point is activity against the back rank in exchange for queenside pawns, not an immediate attack on g2/h2.
+      Even so, Black stays worse at about 19% win. Verified: Rac8 Qxb7 Rc2 -> piece_attacke'
 - id: P06
   class: ConversionPlan
   name: convert extra material
@@ -16412,7 +16966,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 4
-    retrieved: 283
+    retrieved: 285
     cited: 252
     helped: 240
     retrieval_misses: 2
@@ -16504,9 +17058,9 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 50
-    cited: 36
-    helped: 33
+    retrieved: 69
+    cited: 54
+    helped: 50
     retrieval_misses: 1
     confidence: 0.5
   examples:
@@ -16600,9 +17154,9 @@ middlegame:
     theirs:
       defended: 1
       suffered: 3
-    retrieved: 210
-    cited: 176
-    helped: 150
+    retrieved: 229
+    cited: 185
+    helped: 159
     retrieval_misses: 1
     confidence: 0.7
   examples:
@@ -16707,15 +17261,15 @@ middlegame:
   stats:
     mine:
       used: 1
-      missed_chance: 2
+      missed_chance: 3
     theirs:
       defended: 0
       suffered: 3
-    retrieved: 129
-    cited: 98
+    retrieved: 134
+    cited: 99
     helped: 85
     retrieval_misses: 1
-    confidence: 0.4
+    confidence: 0.35
   examples:
   - move: 12
     fen: r1bqrnk1/1p2bppp/2pp1n2/p7/P1BNPB2/2N5/1PP1QPPP/R2R2K1 w - - 3 12
@@ -17001,6 +17555,36 @@ middlegame:
     - open_file
     material: KQRBBP-KQRRBNP
     pawns: P:a3,d4,e2,f2,g3,h2|p:d5,e6,f7,g7,h7
+  - move: 24
+    fen: 2r2rk1/5ppp/Q1bqpn2/8/P1p5/4PN1P/N4PP1/R1R3K1 b - - 0 24
+    side: mine
+    played: Qc5
+    played_win: 30.79
+    right: Ra8
+    right_win: 49.54
+    punishment: after 24...Qc5 25. Rxc4 Bb7 26. Rxc5 Bxa6 27. Rxc8 Rxc8 28. Nb4
+    note: Qa6 pinned my Bc6 to my Qd6 along the sixth rank, and while pinned the bishop could not take the loose
+      a4 pawn. I unpinned by moving the queen behind it, but to c5. That square stood on the c-file right in front
+      of an enemy rook capture (Rxc4 with tempo), so the unpinning cost me material. The good unpinning moves either
+      hit the pinning queen (Ra8) or put my queen on a square no enemy capture reaches (Qa3, Qb8). After any of
+      them the bishop's attack on a4 comes back to life and wins back the lost pawn.
+    reason: 'engine line: 24...Ra8 25. Qxc4 Bxa4 26. Nc3 Bc6 27. Ra6 Rxa6 28. Qxa6'
+    game: 54
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - enemy_passed_pawn
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - isolated_pawn_mine
+    - my_passed_pawn
+    - my_piece_pinned
+    - open_file
+    - piece_undefended
+    - same_side_castling
+    material: KQRRBNP-KQRRNNP
+    pawns: P:a4,e3,f2,g2,h3|p:c4,e6,f7,g7,h7
   trigger_code: my_piece_pinned or enemy_piece_pinned or half_open_file_mine
 - id: PT04
   class: BackRank
@@ -17023,9 +17607,9 @@ middlegame:
     theirs:
       defended: 1
       suffered: 0
-    retrieved: 120
-    cited: 82
-    helped: 70
+    retrieved: 123
+    cited: 84
+    helped: 72
     retrieval_misses: 0
     confidence: 0.55
   examples: []
@@ -17059,9 +17643,9 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 32
-    cited: 26
-    helped: 19
+    retrieved: 34
+    cited: 28
+    helped: 20
     retrieval_misses: 2
     confidence: 0.5
   examples:
@@ -17146,6 +17730,34 @@ middlegame:
     material: KQRRP-KQRRP
     pawns: P:a4,b3,d5,f2,g3,h2|p:a5,b6,f6,g7,h6
     reason: 'engine line: 35...Kf8 36. Re6 Qd7 37. Qe4 b5'
+  - move: 21
+    fen: 1qb2rk1/rp3pp1/p2p3p/4p3/1PN1Pn2/PBP1Q3/5PPP/R4RK1 w - - 8 21
+    side: mine
+    note: 'The overload was real: 21.Nxd6 Qxd6 22.Qxa7 wins rook and pawn for the knight (+3). But it is about equal
+      (51%) because the queen leaves the king: 22...Bh3 23.g3 Qd3 24.Qe3 Ne2+ gives Black bishop, queen and knight
+      play against White''s king. Best was 21.Nb6 (64.4%): an unassailable outpost hitting the c8 bishop, guarded
+      by the queen, then 21...a5 22.Rfd1 Rd8 23.Rd2 Be6 24.Bxe6 Nxe6 with lasting pressure on the backward d6 pawn.'
+    game: 35
+    mover: white
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - enemy_overloaded_defender
+    - half_open_file_mine
+    - locked_center
+    - same_side_castling
+    material: KQRRBNP-KQRRBNP
+    pawns: P:a3,b4,c3,e4,f2,g2,h2|p:a6,b7,d6,e5,f7,g7,h6
+    played: Rad1
+    played_win: 51.1
+    punishment: after 21. Rad1 Be6 22. g3 Rc8 23. Nxd6 Rxc3 24. Bxe6 Rxe3
+    right: Nb6
+    right_win: 65.2
+    reason: 'Nb6 hits the c8 bishop and covers a8, c8 and d7, so Black''s a7 rook, c8 bishop and b8 queen stay tied
+      up on the queenside. With the knight gone from c4, the b3 bishop''s diagonal toward f7 and g8 is open. In
+      the engine line White follows up with Rfd1, putting pressure on the d6 pawn along the d-file, and later b5
+      to gain more queenside space. Black''s sacrifice …Bh3 fails: after gxh3, Black''s attempt to win the piece
+      back leaves White clearly ahead in material. When Black frees the bishop with …Be6, White trades it w'
 - class: KingAttack
   name: shield-pawn capture that opens a file to my king
   phase:
@@ -17885,7 +18497,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 30
+    retrieved: 31
     cited: 3
     helped: 3
     retrieval_misses: 0
@@ -17997,9 +18609,9 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 71
-    cited: 52
-    helped: 49
+    retrieved: 77
+    cited: 57
+    helped: 54
     retrieval_misses: 3
     confidence: 0.6
   examples:
@@ -19161,7 +19773,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 19
+    retrieved: 20
     cited: 12
     helped: 8
     retrieval_misses: 0
@@ -19363,10 +19975,13 @@ middlegame:
   applies_when: an enemy bishop attacks one of my rooks and, if that rook moves, hits my other rook along the same
     line, so losing the exchange looks forced
   how_to_use:
-    exploit: check pawn moves that attack the bishop or offer it a pawn on a square where one of my rooks blocks
-      its line to the other; then use a check to gain the tempo and get both rooks safe
-    defend: when my bishop attacks two rooks through one of them, do not take a decoy pawn that puts my bishop where
-      the rooks shield each other and a check follows
+    exploit: Before giving up material as forced, list every pawn move that attacks the attacking bishop or offers
+      it a pawn. For each one, check whether the bishop's new square puts one of my rooks between it and my other
+      rook. If it does, then look for a move of the attacked rook that gives check or makes a bigger threat, so
+      I gain the tempo to secure the second rook. Only accept losing the exchange after this list is empty.
+    defend: Before taking a pawn with a bishop that attacks two rooks through one of them, check whether my new
+      square lets the rooks shield each other. Also check whether the attacked rook can then leave with check. If
+      it can, decline the pawn and keep the skewer.
   index:
     tags_required:
     - piece_undefended
@@ -19459,6 +20074,37 @@ middlegame:
       top move drops to about 25%. It blocks the diagonal with tempo. After 21...Bxc4 the bishop again hits d3 and
       f1, but it has left b5, so it no longer covers d7. White plays 22. Rd7+, moving the attacked rook with check.
       After 22...Ke8, 23. Rfd1 defends d7 and takes the f1 rook off the bishop's diagonal. White ke
+  - move: 21
+    fen: r6r/1pp2kp1/7p/pb6/5B2/3R4/PPP2KPP/5R2 w - - 0 21
+    side: mine
+    note: 'I played Bxc7 (27.4%), thinking the exchange was lost anyway: 21...Bxd3 22. cxd3. Best was 21. c4 (48.7%):
+      after 21...Bxc4 22. Rd7+ the rook leaves with check, so ...Bxf1 has no time, and 22...Ke8 23. Rfd1 saves both
+      rooks with a rook on the seventh. Plain retreats such as 21. Rb3 lose to 21...Bxf1 (26.1%).'
+    game: 49
+    mover: white
+    phase: endgame
+    tags:
+    - enemy_king_exposed
+    - enemy_piece_undefended
+    - king_exposed
+    - open_file
+    - open_file_to_enemy_king
+    - open_file_to_my_king
+    - piece_undefended
+    - queens_off
+    material: KRRBP-KRRBP
+    pawns: P:a2,b2,c2,g2,h2|p:a5,b7,c7,g7,h6
+    played: Bxc7
+    played_win: 25.8
+    punishment: after 21. Bxc7 Bxd3 22. cxd3 Rhc8 23. Kg3+ Kg8 24. Rc1 Ra6
+    right: c4
+    right_win: 49.1
+    reason: Black's bishop on b5 attacks the d3 rook, with the f1 rook behind it on the same diagonal. If White
+      does nothing, Bxd3 costs about 31 win%. 21. c4 is the only move that holds the balance (49.1%); every other
+      top move drops to about 25%. It blocks the diagonal with tempo. After 21...Bxc4 the bishop again hits d3 and
+      f1, but it has left b5, so it no longer covers d7. White plays 22. Rd7+, moving the attacked rook with check.
+      After 22...Ke8, 23. Rfd1 defends d7 and takes the f1 rook off the bishop's diagonal. White ke
+    lesson: true
   trigger_code: my_piece_attacked_by_lower and piece_undefended and can_give_check
 - class: Overload
   name: enemy queen guarding a pinned pawn and a central pawn
@@ -19490,7 +20136,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 14
+    retrieved: 15
     cited: 6
     helped: 6
     retrieval_misses: 0
@@ -20269,6 +20915,38 @@ middlegame:
 
 
       For d5'
+  - fen: r5k1/pprn1ppp/8/6q1/1P1PpN2/1P2P3/6PP/R2Q1RK1 b - - 1 22
+    game: 54
+    note: 22...b6 first takes the a5 square from White's rook. In the lines for the other moves, including Rc3,
+      Nf6 and a6, White answers 23.Ra5 and hits a7 and the queenside pawns. After b6 that raid is gone. The engine
+      line continues 23.h4 Qb5 24.Qh5 Qxh5 25.Nxh5, and only then does Black play Rc3, in a calmer queenless position
+      with the queenside secure. So the rook sortie is sound, but it comes after the queenside is safe, not before.
+    played: Rc3
+    right: b6
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - enemy_passed_pawn
+    - enemy_piece_pinned
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - knight_forkable_majors
+    - locked_center
+    - open_file
+    - open_file_to_my_king
+    - piece_undefended
+    - same_side_castling
+    material: KQRRNP-KQRRNP
+    pawns: P:b3,b4,d4,e3,g2,h2|p:a7,b7,e4,f7,g7,h7
+    played_win: 45.9
+    punishment: after 22...Rac8 23. Rxa7 Qb5 24. Qh5 Qxh5 25. Nxh5 g6 26. Nf4
+    right_win: 49.2
+    reason: 'The engine lines show that the real fight is on the queenside and the c-file. White''s main plan is
+      Ra5 on the open a-file, hitting a7 and the b-pawn. In the lines for the second and third moves, Black answers
+      that plan with ...b5. The top line deals with it first: ...b6 sets the queenside pawns so that a7 and b6 guard
+      each other. Then ...Qb5 activates the queen and offers a trade (24.Qh5 Qxh5 25.Nxh5). After the trade Black''s
+      rook invades with ...Rc3. So the best moves are about the queenside pawns, queen activity '
 - class: PawnStructurePlan
   name: keep the cramping pawn, double on the open file
   phase:
@@ -20794,9 +21472,9 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 74
-    cited: 48
-    helped: 41
+    retrieved: 77
+    cited: 50
+    helped: 42
     retrieval_misses: 2
     confidence: 0.35
   examples:
@@ -21080,7 +21758,7 @@ middlegame:
     retrieved: 4
     cited: 3
     helped: 3
-    retrieval_misses: 0
+    retrieval_misses: 1
     confidence: 0.6
   examples: []
   trigger_code: locked_center and not opposite_castling and not same_side_castling
@@ -21187,9 +21865,9 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 3
-    cited: 0
-    helped: 0
+    retrieved: 5
+    cited: 1
+    helped: 1
     retrieval_misses: 1
     confidence: 0.6
   examples:
@@ -21374,7 +22052,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 1
-    retrieved: 58
+    retrieved: 60
     cited: 53
     helped: 41
     retrieval_misses: 4
@@ -23438,7 +24116,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 67
+    retrieved: 68
     cited: 18
     helped: 17
     retrieval_misses: 0
@@ -23947,7 +24625,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 1
-    retrieved: 43
+    retrieved: 46
     cited: 43
     helped: 33
     retrieval_misses: 0
@@ -24096,7 +24774,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 48
+    retrieved: 50
     cited: 24
     helped: 20
     retrieval_misses: 0
@@ -24893,12 +25571,17 @@ middlegame:
   index:
     tags_required:
     - open_file
+    - piece_undefended
     tags_boost:
-    - half_open_file_mine
-    - center_tension
-    - back_rank_weak
-    - enemy_back_rank_weak
+    - my_piece_pinned
+    - knight_forkable_majors
     - enemy_piece_undefended
+    - half_open_file_mine
+    - back_rank_weak
+    - enemy_king_exposed
+    - same_side_castling
+    - center_tension
+    - enemy_back_rank_weak
   id: P75
   stats:
     mine:
@@ -24910,7 +25593,7 @@ middlegame:
     retrieved: 0
     cited: 0
     helped: 0
-    retrieval_misses: 0
+    retrieval_misses: 1
     confidence: 0.3
   examples:
   - game: 16
@@ -25057,7 +25740,42 @@ middlegame:
       14. Qh5 Bxd4 15. Rxd4 Qb6 16. Bxd5 cxd5 17. Rdd1 Be6, White stays clearly better (58.0%). Be3 (56.9%) and
       Qf3 (55.5%) also score well. The engine lines do not fully show where White''s long-term edge comes from after
       16. Bxd5. They only show that White keeps the initiative. Qf1 also escapes Rxe2 but is purely '
-  trigger_code: my_piece_attacked_by_lower and material_up and open_file
+  - fen: 3r2k1/ppr2ppp/8/1Q1n2q1/1P1PpN1P/1P2P3/6P1/R4RK1 b - - 0 25
+    game: 54
+    note: The black queen on g5 is attacked by the white pawn on h4, so the queen must move first. All five engine
+      moves are queen moves. In the line after Rcd7, White simply plays 26. hxg5 and wins the queen, and Black drops
+      to 9.4%. The best move, Qg3, takes the queen out of the attack to an active square next to the white king.
+      The engine line then lets White take the knight with 26. Nxd5, and Black answers Rcd7 to stack the rooks on
+      the d-file. The knight is not saved in that line. Moving the queen to an active square st
+    played: Rcd7
+    right: Qg3
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - enemy_king_exposed
+    - enemy_passed_pawn
+    - enemy_piece_pinned
+    - enemy_piece_undefended
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - knight_forkable_majors
+    - locked_center
+    - my_piece_pinned
+    - open_file
+    - open_file_to_my_king
+    - piece_undefended
+    - same_side_castling
+    material: KQRRNP-KQRRNP
+    pawns: P:b3,b4,d4,e3,g2,h4|p:a7,b7,e4,f7,g7,h7
+    played_win: 22.2
+    punishment: after 25...Qg3 26. Nxd5 Rcd7 27. Rf5 h6 28. Raf1 f6 29. Qc4
+    right_win: 29.8
+    reason: 'Qf5 is the engine''s top move. It does three things at once. It escapes the hxg5 threat, which the
+      check shows is worth about +19.8 win% for White. It keeps the queen on the 5th rank, so it still guards d5
+      through e5. It is also safe on f5, because Nd5 blocks the b5 queen and Nf4 blocks the f1 rook. From f5 the
+      queen also hits the f4 knight, although e3 and Rf1 defend it. If White takes with 26.Nxd5 Rxd5, the rook gains
+      time on the b5 queen, which the check verified. White''s best try in the engine line is the quiet '
 - class: DoubleAttack
   name: pawn fork against two loose minor pieces
   phase:
@@ -25351,9 +26069,9 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 9
-    cited: 6
-    helped: 6
+    retrieved: 12
+    cited: 8
+    helped: 7
     retrieval_misses: 0
     confidence: 0.4
   examples:
@@ -25500,11 +26218,11 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 89
+    retrieved: 93
     cited: 55
     helped: 48
     retrieval_misses: 0
-    confidence: 0.6
+    confidence: 0.3
   examples:
   - move: 21
     fen: r1qr2k1/pp3ppp/3b4/8/3PQ3/2B5/PP2RPPP/R5K1 b - - 0 21
@@ -25567,6 +26285,34 @@ middlegame:
       20.Qxc3. The engine then plays 20...Bf8, retreating the d6-bishop out of the c4-knight''s reach to keep the
       bishop pair. After 21.Rac1 Qc6 22.Qa5 b6 the position is roughly equal (48.8%). The c-file pressure the student
       describes after bxc3 matches the engine''s top line: a queen trade, Bxc4, Nxc3, bxc3, then Ra'
+  - move: 21
+    fen: 2r2rk1/5ppp/p1bqpn2/3p4/P1n5/1Q2PN1P/N4PP1/R1R2BK1 b - - 8 21
+    side: mine
+    note: 'Here luft WAS right: the c-file tactic answering Bxc4 (rook on c8 vs queen on c4, verified) needed a
+      back-rank escape. 21...Ne5? to dodge Bxc4 (refuted: passing, Bxc4 gains only 6.5%) allowed 22.Nxe5 Qxe5 23.Bxa6,
+      58.4 -> 45.6. Best 21...h6 (h5, g6 equal) keeps the knight and the edge.'
+    game: 54
+    played: Ne5
+    right: h6
+    punishment: after 21...Ne5 22. Nxe5 Qxe5 23. Bxa6 Ra8 24. Nb4 Bd7 25. Bb7
+    lesson: true
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - isolated_pawn_enemy
+    - isolated_pawn_mine
+    - open_file
+    - same_side_castling
+    material: KQRRBNNP-KQRRBNNP
+    pawns: P:a4,e3,f2,g2,h3|p:a6,d5,e6,f7,g7,h7
+    played_win: 45.6
+    right_win: 58.4
+    reason: 'The three top moves are all luft moves: h6, h5 and g6, separated by less than 1 win%. That shows the
+      point is the back rank. Once Black''s king has an escape square, the c-file tactics around the knight on c4
+      stop working for White. The engine''s main line goes 22. Bxc4 dxc4 23. Rxc4 Bxf3 24. Rxc8 Rxc8 25. gxf3. White
+      wins the pawn back, but the pieces only trade off, and Black''s back rank is no longer a target. After h6
+      the engine expects White not to take at all: 22. Qb4 Qd7 23. a5 Rb8 24. Qe1 Rfc8 25. Nc3. Black k'
 - class: KingDefence
   name: Regroup minor pieces against a flank pawn storm
   phase:
@@ -25768,7 +26514,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 11
+    retrieved: 13
     cited: 5
     helped: 5
     retrieval_misses: 0
@@ -27280,9 +28026,9 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 7
-    cited: 4
-    helped: 4
+    retrieved: 12
+    cited: 5
+    helped: 5
     retrieval_misses: 0
     confidence: 0.3
   examples: []
@@ -27294,10 +28040,11 @@ middlegame:
   applies_when: an enemy passed pawn stands on its sixth or seventh rank, the enemy queen supports it or covers
     its queening path, and my only blocker is a minor piece that the queen can chase off the square in front of
     it
-  how_to_use: Before moving, list every enemy passed pawn on my second or third rank and every piece of mine that
-    can capture it now. If one can, even by giving up a piece, calculate that capture first and play it unless it
-    loses outright. If none can, play only a move that stops the pawn's next step. Reject a quiet, untested or king
-    move that lets it advance. Weigh the cost against a new enemy queen, not against one pawn.
+  how_to_use: Before every move, list each enemy passed pawn on my second or third rank and each of my pieces that
+    can capture it right now. If a piece can, even by giving itself up, then calculate that capture first and play
+    it unless it loses outright. If none can, then play only a move that stops the pawn's next step or controls
+    its queening square. Reject any king move, quiet move or untested move that lets it advance, and reject a blocker
+    that does not actually cover the next square. Measure the cost against a new enemy queen, not against one pawn.
   goal: the dangerous passer eliminated while my remaining pawns still give me play
   steps:
   - play out the enemy queen's replies to each blockade try
@@ -27482,6 +28229,40 @@ middlegame:
       and 3 pawns, Black has queen and 6 pawns. Black keeps a sound position (48.4 win%). In the engine line Black
       then uses the extra pawns at once with the central break ...d5. After exd5 Qxd5 the queen is acti'
     lesson: true
+  - move: 34
+    fen: 8/3q1kp1/PQppp2p/1pn5/4P3/7P/3N2PK/8 b - - 0 34
+    side: mine
+    note: 'Played Ke7 (10%). It does nothing against the passer: 35.a7 Qe8 36.e5 Nd7 37.Qxc6 and White wins. The
+      correct move gives the knight for the pawn: 34...Nxa6 35.Qxa6 d5 36.Qa3 Qc7+ 37.Kg1 Qf4, which hits the d2-knight
+      and is about equal (48.4%). Every move that left the pawn alive (Na4 29%, Kg6 18%, Qc8 18%, d5 14%) allowed
+      a7.'
+    game: 34
+    mover: black
+    phase: endgame
+    tags:
+    - enemy_king_exposed
+    - enemy_passed_pawn
+    - enemy_passer_6th
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - king_exposed
+    - material_up
+    - my_passed_pawn
+    - open_file
+    - open_file_to_my_king
+    material: KQNP-KQNP
+    pawns: P:a6,e4,g2,h3|p:b5,c6,d6,e6,g7,h6
+    played: Qc8
+    played_win: 25.9
+    punishment: after 34...Qc8 35. a7 Na6 36. e5 d5 37. Nb3 b4 38. Nd4
+    right: Nxa6
+    right_win: 48.4
+    reason: 'The a6 pawn is the whole problem. If Black passes, a7 gains White +35.7 win%, and every move that does
+      not take on a6 lets White push a7 or win material, so those moves score 15.7–28.8 win%. 34...Nxa6 removes
+      the passer at once. White''s best reply is 35. Qxa6, which leaves material level: White has queen, knight
+      and 3 pawns, Black has queen and 6 pawns. Black keeps a sound position (48.4 win%). In the engine line Black
+      then uses the extra pawns at once with the central break ...d5. After exd5 Qxd5 the queen is acti'
+    lesson: true
   id: P105
   stats:
     mine:
@@ -27490,7 +28271,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 67
+    retrieved: 71
     cited: 57
     helped: 56
     retrieval_misses: 0
@@ -29104,7 +29885,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 3
+    retrieved: 4
     cited: 2
     helped: 0
     retrieval_misses: 0
@@ -29769,7 +30550,7 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 7
+    retrieved: 9
     cited: 0
     helped: 0
     retrieval_misses: 0
@@ -29857,12 +30638,13 @@ middlegame:
   - middlegame
   applies_when: queens are off, I am slightly ahead, one of my minor pieces is still undeveloped, and enemy knights
     stand actively in my half, so a developing move that attacks a knight looks attractive
-  how_to_use: Before developing, list every square the enemy knights cover, and develop to a square outside that
-    set so the piece stays on the board. Do not develop onto a square where the attacked knight can simply capture
-    it, especially with check, because the trade removes the piece that carries my edge. Before any move that hits
-    or sidesteps an enemy piece, find the opponent's most forcing counter-attack on my own advanced pieces, such
-    as a rook taking an open file against them. Do not move an attacked piece to a square that has no guard and
-    can be hit again at once.
+  how_to_use: Before moving, list (1) my undeveloped minor pieces and the rooks they shut in, (2) every square the
+    enemy knights cover, and (3) every threat I believe the opponent has, with my defenders of the target square
+    counted. If a threat is already met by enough defenders, it is not a reason for my move; drop it. If a minor
+    piece still blocks a rook, then develop that piece first, to a square outside the knights' reach that the knight
+    cannot take with check. Choose the square that opens a file or rank for the rook's next move. Do not keep an
+    advanced knight on its outpost for its own sake if moving it back helps the rooks coordinate. Before any move
+    that hits or sidesteps an enemy piece, find the opponent's most forcing counter-attack on my advanced pieces.
   index:
     tags_required:
     - queens_off
@@ -29877,9 +30659,9 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 0
-    cited: 0
-    helped: 0
+    retrieved: 2
+    cited: 1
+    helped: 1
     retrieval_misses: 0
     confidence: 0.3
   examples:
@@ -29912,6 +30694,34 @@ middlegame:
       On b5 or e2 the bishop stays on the board, and White keeps the bishop against Black's knight pair with an
       extra pawn. In the Bb5 line, Black spends time on ...Nd6, the bishop simply drops back to a4, and White continues
       with Rd1 and h3. The engine lines do not show a concrete tactic behind Bb5. They only sho
+  - move: 22
+    fen: 1k5r/pp5p/4N1p1/4n3/4n3/8/PPP3PP/2K2BR1 w - - 0 22
+    side: mine
+    note: 'I played Be2 (67.2%) to ''stop Nd3+'', but d3 was already covered by the c2 pawn and the Bf1, so ...Nd3+
+      just loses the knight to cxd3. The real point is developing the last minor piece to free the Rg1. Best was
+      22. Bb5 Nd6 23. Ba4 Ng4 24. Rd1 (68.3%), where the rook takes the open d-file. The Be2 line goes 22...Re8
+      23. Nd4 Kc7 24. Rf1 Kb6 25. Rf4: the knight gives up e6 and the rook comes out by the f-file.'
+    game: 49
+    mover: white
+    phase: endgame
+    tags:
+    - open_file
+    - open_file_to_my_king
+    - queens_off
+    - same_side_castling
+    material: KRBNP-KRNNP
+    pawns: P:a2,b2,c2,g2,h2|p:a7,b7,g6,h7
+    played: Bd3
+    played_win: 61.4
+    punishment: after 22. Bd3 Nxd3+ 23. cxd3 Re8 24. dxe4 Rxe6 25. Re1 Kc7
+    right: Bb5
+    right_win: 67.9
+    reason: The engine's top two moves, Bb5 (67.9) and Be2 (67.3), both develop the f1 bishop to a square neither
+      black knight can reach. The e5 knight covers d3, and the e4 knight covers d2, c3, c5, d6, f6, g5, g3 and f2.
+      On b5 or e2 the bishop stays on the board, and White keeps the bishop against Black's knight pair with an
+      extra pawn. In the Bb5 line, Black spends time on ...Nd6, the bishop simply drops back to a4, and White continues
+      with Rd1 and h3. The engine lines do not show a concrete tactic behind Bb5. They only sho
+    lesson: true
 - class: Pattern
   name: a pawn advance unmasks the pawn behind it
   phase:
@@ -30151,9 +30961,15 @@ middlegame:
   - middlegame
   applies_when: An enemy long-range piece is masked by another enemy piece on a line to my king, so the masking
     piece can move anywhere with a discovered check. One of my pieces is loose and could be won with the free tempo.
-  how_to_use: 'Attack the front-line piece that gives the discovered check, from a protected square. Then check
-    each discovered check one by one: a rook move that also guards the attacked piece keeps it defended, so capturing
-    it may lose material. Count those specific replies before assuming the battery is defused.'
+  how_to_use: 'Before moving, list each enemy battery aimed at my king: the front piece, the rear piece, and every
+    guard of each. Also list what each discovered check actually wins: does it take a loose unit of mine, fork,
+    or win material by force? If a discovered check only gains a tempo, then do not spend a move stepping my king
+    aside. If the rear piece is the only guard of the front piece, or the front piece is loose, then attack the
+    rear piece (or the front piece) from a protected square. After any discovered check I answer by moving the king,
+    and two enemy pieces stay attacked: one is lost. Then go through each discovered check one by one. A front-piece
+    move that also guards the attacked piece, or that checks and then captures, keeps the battery alive, so count
+    those replies before assuming the battery is defused. Prefer the attacking move to a king move whenever both
+    are playable.'
   index:
     tags_required:
     - king_exposed
@@ -30170,8 +30986,8 @@ middlegame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 0
-    cited: 0
+    retrieved: 3
+    cited: 1
     helped: 0
     retrieval_misses: 0
     confidence: 0.3
@@ -30210,6 +31026,44 @@ middlegame:
     material: KRRBNP-KRRBBP
     pawns: P:a3,b2,b4,d4,f2,g2|p:d5,f6,h5
     played_win: 17.1
+    right_win: 82.1
+    reason: 'Rc3 does two things. It attacks the bishop on d3, which no Black piece guards, and it covers c2. Every
+      discovered check needs that bishop, and it costs Black something because the bishop is hanging. The check
+      that looked strongest, Rc2+, now drops a rook: the claim check shows the threat falls from +65.6 to -3.7.
+      In the engine line Black''s best is 30...Rd2+ 31.Kg1 Be4. The discovered check lets the bishop escape with
+      tempo, but the rook on d2 sits on a square the Nf3 covers. So 32.Nxd2 Bxd2 wins the exchange, and W'
+  - move: 30
+    fen: 8/5k2/2R2p1b/3p3p/1P1P2r1/P2b1NB1/1P2rPP1/R4K2 w - - 3 30
+    side: mine
+    note: 'I played 30.Kg1 (66.2%) to stop discovered checks. Re3+ gained Black only about 6.8%, and Black answered
+      quietly with 30...Be4. Best was 30.Rc3 (81.1%), attacking the rear bishop on d3, which was the only guard
+      of Re2: 30...Rd2+ 31.Kg1 Bf5 32.Nxd2 Bxd2 33.Rc7+ Kg6 wins rook for knight. 30.Rc7+ (75.7%) also forced trades
+      with tempo.'
+    game: 51
+    mover: white
+    phase: endgame
+    tags:
+    - enemy_king_exposed
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - isolated_pawn_mine
+    - king_exposed
+    - locked_center
+    - material_up
+    - my_king_uncastled
+    - my_knight_fork_chance
+    - my_passed_pawn
+    - open_file
+    - open_file_to_enemy_king
+    - open_file_to_my_king
+    - piece_undefended
+    - queens_off
+    material: KRRBNP-KRRBBP
+    pawns: P:a3,b2,b4,d4,f2,g2|p:d5,f6,h5
+    played: Re1
+    played_win: 17.1
+    punishment: after 30. Re1 Rc2+ 31. Kg1 Rxc6 32. a4 Rc2 33. Ra1 Be4
+    right: Rc3
     right_win: 82.1
     reason: 'Rc3 does two things. It attacks the bishop on d3, which no Black piece guards, and it covers c2. Every
       discovered check needs that bishop, and it costs Black something because the bishop is hanging. The check
@@ -30321,6 +31175,153 @@ middlegame:
   stats:
     mine:
       used: 0
+      missed_chance: 3
+    theirs:
+      defended: 0
+      suffered: 0
+    retrieved: 94
+    cited: 91
+    helped: 75
+    retrieval_misses: 0
+    confidence: 0.45
+  examples:
+  - game: 53
+    move: 60
+    fen: 8/8/8/2N1k1pp/3n4/5pP1/5P2/5K2 b - - 1 60
+    side: mine
+    played: h4
+    played_win: 54.32
+    right: Ne2
+    right_win: 84.85
+    punishment: after 60...h4 61. gxh4 gxh4 62. Kg1 Kd5 63. Nd7 Ne6 64. Kh2
+    note: I was a pawn up in a knight ending, with White's king boxed on the back rank. I pushed 60...h4 to force
+      a passer, but it only traded a pawn pair. After 61.gxh4 gxh4 62.Kg1, White's king reached h2 and blockaded
+      the lone h-pawn, while f2 still held f3 (84.9 -> 54.3). 60...Ne2 61.Ke1 Kf5 62.Nb7 Kg4 kept every pawn on,
+      used the knight to bind White's king and hit g3, and marched my king to the weak pawn. When ahead in a minor-piece
+      ending, bring the king in first and keep pawns on. A pawn trade that frees the enemy king to blockade is worth
+      less than the pawn it "creates".
+    reason: 'engine line: 60...Ne2 61. Ke1 Kf5 62. Nb7 Kg4'
+    mover: black
+    phase: endgame
+    tags:
+    - minor_piece_endgame
+    - open_file
+    - open_file_to_enemy_king
+    - open_file_to_my_king
+    - pawn_storm_toward_enemy_king
+    - queens_off
+    material: KNP-KNP
+    pawns: P:f2,g3|p:f3,g5,h5
+  - game: 53
+    move: 78
+    fen: 8/8/8/8/8/4Npk1/7p/5n1K b - - 3 78
+    side: mine
+    right: Kf2
+    right_win: 90.01
+    note: '78.Kf2 worked (Great: win% 90.01, 48.93 better than the next-best move)'
+    reason: 'Ne3 forces Kf2 and gives him a shuttle toward threefold repetition. With exact play his Nd4 and Nxf3
+      stalemate trick likely holds, so the win needs him to slip.. engine line: 78...Kf2 79. Nd1+ Ke1 80. Nb2 Ke2'
+    mover: black
+    phase: endgame
+    tags:
+    - enemy_king_exposed
+    - enemy_piece_undefended
+    - isolated_pawn_mine
+    - material_up
+    - minor_piece_endgame
+    - my_passed_pawn
+    - my_passer_6th
+    - open_file
+    - open_file_to_enemy_king
+    - open_file_to_my_king
+    - pawn_storm_toward_enemy_king
+    - piece_undefended
+    - queens_off
+    - same_side_castling
+    material: KNP-KN
+    pawns: P:|p:f3,h2
+  - move: 25
+    fen: 2r2rk1/5ppp/2b1pn2/2q5/P1Q5/4PN1P/N4PP1/R1R3K1 b - - 0 25
+    side: mine
+    played: Qxc4
+    played_win: 35.18
+    right: Qa5
+    right_win: 49.26
+    punishment: after 25...Qxc4 26. Rxc4 Bb7 27. Rxc8 Rxc8 28. Nb4 Rc4 29. Rb1
+    note: 'I was a pawn down, and White''s extra pawn was an outside a-passer. I traded queens and claimed ''the
+      ending has active pieces and the a-pawn is a target''. That was misjudged. The recapture 26.Rxc4 put White''s
+      rook on the c-file with tempo against my Bc6, which only my Rc8 guarded. My queen, the one piece that could
+      attack a4 at once, was gone, and the result was a passive ending a clean pawn down (49.4 -> 35.2). 25...Qa5
+      kept queens on and hit the passer, which only White''s queen guarded: 26.Qb4 Qxa4 27.Ne5 Bd7 regains the pawn
+      and the game is level. When a pawn down against an outside passer, win the passer back first and trade queens
+      only afterwards. Never trade into an ending where the enemy recaptures onto an open file with tempo.'
+    reason: 'engine line: 25...Qa5 26. Qb4 Qxa4 27. Ne5 Bd7 28. Qxa4 Bxa4 29. Nb4'
+    game: 54
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - enemy_passed_pawn
+    - half_open_file_mine
+    - isolated_pawn_enemy
+    - open_file
+    - piece_undefended
+    - same_side_castling
+    material: KQRRBNP-KQRRNNP
+    pawns: P:a4,e3,f2,g2,h3|p:e6,f7,g7,h7
+  - game: 54
+    move: 15
+    fen: 2r2rk1/1b3ppp/p1n1pn2/2qp4/Pp6/2P1PN1P/NP2BPP1/R2QR1K1 b - - 0 15
+    side: mine
+    right: bxc3
+    right_win: 52.02
+    note: '15.bxc3 worked (Best: win% 52.02, 5.98 better than the next-best move)'
+    reason: 'the queenside trade leaves White with lasting weaknesses on b2 and a4. engine line: 15...bxc3 16. Nxc3
+      Qb6 17. Bf1 Rfd8'
+    mover: black
+    phase: middlegame
+    tags:
+    - back_rank_weak
+    - center_tension
+    - half_open_file_mine
+    - same_side_castling
+    material: KQRRBNNP-KQRRBNNP
+    pawns: P:a4,b2,c3,e3,f2,g2,h3|p:a6,b4,d5,e6,f7,g7,h7
+  source: 'user, 2026-11-30: "the lesson should not be greedy on getting pieces, should have endgame in mind, where
+    claude can win" (worded by Claude)'
+- class: PawnStructurePlan
+  name: secure outpost and backward pawn pressure over a queen-distancing grab
+  phase:
+  - middlegame
+  applies_when: the center is locked; the enemy has a backward pawn on a file that is half-open for me; there is
+    a hole in the enemy camp that no enemy pawn can ever attack, and my knight can reach it with protection while
+    hitting an enemy minor piece; and a competing capture wins material only by sending my queen far from my castled
+    king
+  how_to_use:
+    exploit: Before any capture that takes my queen away from my king, list every enemy piece that can reach squares
+      next to my king within two moves, especially a bishop that can hit the squares in front of my king, a knight
+      already near it, and a queen that can enter my camp. If two or more of them can join an attack while my queen
+      needs several moves to return, count the material gain as roughly zero. Then compare it with the quiet plan.
+      Put the knight on the protected hole, where it hits a minor piece and no pawn can drive it off. Double or
+      line up rooks on the half-open file against the backward pawn. Trade the enemy minor piece that could challenge
+      the outpost or cover the weak pawn. Prefer this lasting pressure when the grab leaves the enemy real counterplay
+      against my king.
+    defend: Do not leave a hole that no pawn can cover next to a backward pawn on a half-open file. Challenge or
+      trade the piece that lands there. When the opponent's queen grabs material far from its king, answer at once
+      with pieces aimed at that king instead of defending the lost material.
+  index:
+    tags_required:
+    - half_open_file_mine
+    - locked_center
+    tags_boost:
+    - same_side_castling
+    - enemy_overloaded_defender
+    - back_rank_weak
+    - enemy_piece_undefended
+  id: P148
+  stats:
+    mine:
+      used: 0
       missed_chance: 0
     theirs:
       defended: 0
@@ -30329,10 +31330,8 @@ middlegame:
     cited: 0
     helped: 0
     retrieval_misses: 0
-    confidence: 0.5
+    confidence: 0.3
   examples: []
-  source: 'user, 2026-11-30: "the lesson should not be greedy on getting pieces, should have endgame in mind, where
-    claude can win" (worded by Claude)'
 endgame:
 - id: P08
   class: RookEndgamePlan
@@ -30478,9 +31477,9 @@ endgame:
     theirs:
       defended: 0
       suffered: 5
-    retrieved: 236
-    cited: 142
-    helped: 131
+    retrieved: 246
+    cited: 151
+    helped: 137
     retrieval_misses: 2
     confidence: 0.55
   examples:
@@ -30554,15 +31553,15 @@ endgame:
   stats:
     mine:
       used: 0
-      missed_chance: 3
+      missed_chance: 4
     theirs:
       defended: 0
       suffered: 2
-    retrieved: 181
-    cited: 119
-    helped: 111
+    retrieved: 204
+    cited: 136
+    helped: 128
     retrieval_misses: 0
-    confidence: 0.25
+    confidence: 0.2
   examples:
   - move: 77
     fen: 8/8/8/8/R2k3p/5r2/4p1K1/8 b - - 9 77
@@ -30828,7 +31827,7 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 97
+    retrieved: 99
     cited: 45
     helped: 44
     retrieval_misses: 0
@@ -30858,7 +31857,7 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 16
+    retrieved: 18
     cited: 3
     helped: 3
     retrieval_misses: 0
@@ -30919,7 +31918,7 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 103
+    retrieved: 132
     cited: 38
     helped: 38
     retrieval_misses: 0
@@ -31127,7 +32126,7 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 78
+    retrieved: 89
     cited: 35
     helped: 32
     retrieval_misses: 0
@@ -31169,7 +32168,7 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 61
+    retrieved: 66
     cited: 13
     helped: 13
     retrieval_misses: 1
@@ -31573,7 +32572,7 @@ endgame:
     theirs:
       defended: 0
       suffered: 1
-    retrieved: 82
+    retrieved: 90
     cited: 53
     helped: 48
     retrieval_misses: 1
@@ -31927,8 +32926,8 @@ endgame:
     theirs:
       defended: 0
       suffered: 1
-    retrieved: 64
-    cited: 24
+    retrieved: 76
+    cited: 25
     helped: 19
     retrieval_misses: 1
     confidence: 0.65
@@ -32060,7 +33059,7 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 39
+    retrieved: 41
     cited: 9
     helped: 8
     retrieval_misses: 0
@@ -32132,9 +33131,9 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 21
-    cited: 21
-    helped: 21
+    retrieved: 22
+    cited: 22
+    helped: 22
     retrieval_misses: 0
     confidence: 0.5
   examples: []
@@ -32211,9 +33210,9 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 40
-    cited: 5
-    helped: 5
+    retrieved: 42
+    cited: 6
+    helped: 6
     retrieval_misses: 1
     confidence: 0.6
   examples:
@@ -32308,9 +33307,9 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 28
-    cited: 9
-    helped: 9
+    retrieved: 32
+    cited: 10
+    helped: 10
     retrieval_misses: 0
     confidence: 0.5
   trigger_code: queens_off and enemy_passed_pawn and not rook_endgame
@@ -33063,7 +34062,6 @@ endgame:
     a loose pawn. Before choosing a pawn capture, list the opponent''s captures of my loose units after it and assume
     the opponent plays the best one, not the reply I expect. Keep rooks on their defensive posts and keep pawns
     that guard central squares in place.'
-  trigger_code: queens_off and my_overloaded_defender
   index:
     tags_required:
     - queens_off
@@ -33193,9 +34191,9 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 11
-    cited: 3
-    helped: 3
+    retrieved: 27
+    cited: 4
+    helped: 4
     retrieval_misses: 0
     confidence: 0.3
   examples:
@@ -33888,9 +34886,9 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 10
-    cited: 9
-    helped: 9
+    retrieved: 25
+    cited: 22
+    helped: 20
     retrieval_misses: 1
     confidence: 0.3
   examples:
@@ -33963,7 +34961,7 @@ endgame:
     theirs:
       defended: 0
       suffered: 0
-    retrieved: 3
+    retrieved: 4
     cited: 3
     helped: 1
     retrieval_misses: 0
@@ -34049,3 +35047,122 @@ endgame:
     helped: 0
     retrieval_misses: 0
     confidence: 0.5
+- class: PassedPawnPlan
+  name: release a stalemated enemy king by giving up my frozen rook pawn
+  phase:
+  - endgame
+  applies_when: I am winning a minor-piece or pawn ending. My rook pawn, one step from promotion, is blocked by
+    the enemy king in the corner, so that king has no legal move. The enemy has one piece left, and I have a second
+    passed pawn.
+  how_to_use: While the enemy king has no legal move, every sacrifice of its last piece is a stalemate threat, and
+    the opponent will aim that piece at my other passer so that my recapture leaves no legal move. Before each move,
+    list every enemy capture of my pawns and pieces and my recapture after each, then ask whether the enemy king
+    has a legal move afterwards. If any line ends in stalemate, give up the frozen rook pawn now, best with check
+    or with tempo. The enemy king is then freed and has to spend moves taking the pawn, while my king escorts the
+    other passer, which a lone knight cannot stop. Keep my knight near the second passer rather than chasing mating
+    nets. Do not judge the ending drawn because one mating try fails; first test giving up the rook pawn.
+  goal: a passed pawn escorted by king and knight, with no stalemate defence left for the opponent
+  steps:
+  - count the legal moves of the enemy king
+  - list the sacrifices of its last piece and my recaptures, and test each one for stalemate
+  - give up the frozen rook pawn with check or with tempo
+  - bring my king next to the other passer and push it
+  check: after my move, can the enemy give up its last piece so that my recapture leaves its king with no legal
+    move?
+  on_fail: give up the frozen rook pawn with check first, then escort the other passer
+  abandon_if: the freed enemy king reaches the path of my other passer in time
+  index:
+    tags_required:
+    - minor_piece_endgame
+    - my_passer_6th
+    tags_boost:
+    - material_up
+    - my_passed_pawn
+    - enemy_king_exposed
+    - pawn_endgame
+    - queens_off
+  trigger_code: my_passer_6th and material_up and queens_off
+  examples:
+  - game: 53
+    move: 79
+    fen: 8/8/8/8/8/5p2/2N2k1p/5n1K b - - 5 79
+    side: mine
+    played: Ne3
+    played_win: 51.1
+    right: Ng3+
+    right_win: 92.34
+    punishment: after 79...Ne3 80. Nd4 Kg3 81. Nxf3 Ng4 82. Nxh2 Nxh2 83. Kg1
+    note: My h2 pawn froze White's king on h1, and I judged the ending drawn because the mating nets failed. 79...Ne3
+      let 80.Nd4 hit f3. Taking back after Nxf3 would stalemate, so my king had to step away, and the knight then
+      traded itself for both pawns (92.3 -> 51.1). 79...Ng3+ 80.Kxh2 Nf5 81.Kh3 Ke2 gave up the frozen h-pawn with
+      check. That freed White's king, ended every stalemate trick, and left the f-pawn escorted by king and knight,
+      which the lone knight cannot stop.
+    reason: 'engine line: 79...Ng3+ 80. Kxh2 Nf5 81. Kh3 Ke2'
+    mover: black
+    phase: endgame
+    tags:
+    - enemy_king_exposed
+    - isolated_pawn_mine
+    - material_up
+    - minor_piece_endgame
+    - my_passed_pawn
+    - my_passer_6th
+    - open_file
+    - open_file_to_enemy_king
+    - open_file_to_my_king
+    - pawn_storm_toward_enemy_king
+    - queens_off
+    material: KNP-KN
+    pawns: P:|p:f3,h2
+  id: P145
+  stats:
+    mine:
+      used: 0
+      missed_chance: 0
+    theirs:
+      defended: 0
+      suffered: 0
+    retrieved: 0
+    cited: 0
+    helped: 0
+    retrieval_misses: 0
+    confidence: 0.5
+- class: Prophylaxis
+  name: when material up with no concrete threat, make a safe waiting move instead of putting a piece on a loose
+    square
+  phase:
+  - endgame
+  applies_when: I am ahead in material, the enemy queen is active near my pieces, and I cannot find a concrete threat
+    that I must stop. I am considering moving a minor piece to blockade or to look active.
+  how_to_use:
+    exploit: 'Before moving any piece, list each square the enemy queen and enemy pieces attack, and check whether
+      the square I am moving to is one of them. If it is attacked, count my real defenders of that square: confirm
+      each one actually reaches it, with no own pawn blocking the line. If there are none, do not move there. If
+      I find no concrete threat to answer, play a safe waiting move instead, such as a king step away from checks
+      or a queen move to a protected square. Keep every piece defended, keep the material, and let the opponent
+      prove something.'
+    defend: When the opponent is ahead and makes waiting moves, look for one of their pieces that has drifted onto
+      an undefended square my queen attacks, and take it at once.
+  index:
+    tags_required:
+    - material_up
+    tags_boost:
+    - king_exposed
+    - open_file_to_my_king
+    - enemy_king_exposed
+    - my_passed_pawn
+    - isolated_pawn_enemy
+  id: P147
+  stats:
+    mine:
+      used: 0
+      missed_chance: 0
+    theirs:
+      defended: 0
+      suffered: 0
+    retrieved: 0
+    cited: 0
+    helped: 0
+    retrieval_misses: 0
+    confidence: 0.3
+  examples: []
