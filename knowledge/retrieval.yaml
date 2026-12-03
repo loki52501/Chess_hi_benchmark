@@ -1,27 +1,252 @@
-# How entries from memory.yaml are picked for the move prompt. This is the policy only; the knowledge lives in memory.yaml.
-# Claude may improve this technique (Section 5 of PLAN.md); retrieval.py reads every value here.
 version: 1
-technique: tags+vector          # tags | tags+vector | tags+vector+learned
-budgets:                        # tokens of knowledge per move prompt (4 characters per token)
+technique: tags+vector+archetype
+budgets:
   opening: 600
   middlegame: 1200
   endgame: 1000
-order:                          # pack groups in this order; an entry belongs to the first group in its class chain
-  opening: [Invariant, Opportunity, OpeningLine, OpeningPrinciple, Pattern]
-  middlegame: [Invariant, Opportunity, Plan, Pattern]
-  endgame: [Invariant, Opportunity, Plan, EndgameRef, Pattern]
-weights:                        # stage 2 score
-  tags: 3.0                     # per required or boost tag true in the position
-  vector: 2.0                   # imbalance similarity (0..1)
-  priority: 1.0                 # veto 3, scan 2, direct 1, advise 0
-  confidence: 1.0               # the entry's confidence (0..1)
-  novelty: 0.5                  # 1 / (1 + times retrieved)
-priority_values: {veto: 3, scan: 2, direct: 1, advise: 0}
+order:
+  opening:
+  - Invariant
+  - Opportunity
+  - OpeningLine
+  - OpeningPrinciple
+  - Pattern
+  middlegame:
+  - Invariant
+  - Opportunity
+  - Plan
+  - Pattern
+  endgame:
+  - Invariant
+  - Opportunity
+  - Plan
+  - EndgameRef
+  - Pattern
+weights:
+  tags: 3.0
+  vector: 2.0
+  priority: 1.0
+  confidence: 1.0
+  novelty: 3.0
+  archetype: 2.0
+priority_values:
+  veto: 3
+  scan: 2
+  direct: 1
+  advise: 0
 cache:
   enabled: true
-  max_vector_change: 1          # reuse the last pick if the tags are the same and no imbalance hint moved more than this
-always_rerun: [Invariant, Opportunity]   # never taken from the cache
+  max_vector_change: 1
+always_rerun:
+- Invariant
+- Opportunity
 tuning:
-  every_games: 5                # retune the weights from cited/helped/miss stats this often
+  every_games: 5
   step: 0.25
-log_top: 10                     # how many scored entries to log per move
+log_top: 10
+archetypes:
+  middlegame|kingside-kingside|queens_on|level:
+    I08: 17
+    I04: 1
+    P46: 4
+    P54: 1
+    I03: 2
+    I01: 6
+    PT14: 1
+    P30: 1
+    PT38: 2
+    guard_queen_before_trade_offer: 1
+    PT05: 1
+    PT16: 3
+    PT48: 1
+    P107: 1
+    P108: 1
+    P113: 1
+    PT54: 1
+    PT57: 1
+    OP08: 1
+    P132: 1
+    P138: 1
+  middlegame|kingside-kingside|queens_on|up:
+    I08: 5
+    I01: 5
+    I02: 1
+    PT13: 1
+    O01: 1
+    P53: 1
+    PT32: 1
+    P06: 1
+    PT21: 1
+    PT40: 1
+    guard_queen_before_trade_offer: 1
+    P90: 1
+    PT02: 1
+    PT56: 1
+  endgame|center-kingside|queens_off|up:
+    I02: 1
+    P08: 1
+    P27: 1
+  endgame|center-center|queens_off|up:
+    O01: 1
+    I01: 2
+    P41: 2
+    I08: 1
+    PT16: 1
+    O02: 1
+  opening|center-center|queens_on|up:
+    I08: 2
+    OP01: 2
+    PT02: 1
+  opening|kingside-center|queens_on|up:
+    I08: 1
+    I01: 1
+  opening|center-center|queens_on|level:
+    I01: 6
+    I08: 4
+    PT02: 3
+    OP01: 5
+    P79: 1
+    P78: 1
+    OP03: 4
+    OP04: 2
+    OP09: 1
+  opening|kingside-center|queens_on|level:
+    OP05: 1
+    OP01: 1
+    I01: 1
+    PT60: 1
+    P46: 1
+    I08: 1
+  endgame|center-center|queens_off|down:
+    P61: 1
+    P78: 2
+  endgame|kingside-center|queens_off|level:
+    P62: 1
+    PT36: 1
+  middlegame|kingside-kingside|queens_on|down:
+    I01: 2
+    I08: 2
+    OP01: 1
+    I05: 1
+    P134: 1
+  middlegame|kingside-center|queens_on|level:
+    I01: 4
+    I08: 5
+    keep_attackers_vs_central_king: 4
+    P05: 1
+    P92: 1
+    I03: 1
+    PT03: 1
+    P95: 1
+    P100: 1
+    O03: 1
+    I06: 1
+    PT46: 1
+    P83: 1
+    PT50: 1
+  endgame|kingside-kingside|queens_off|level:
+    I08: 2
+    I01: 2
+    PT20: 1
+    O02: 1
+    rook_pair_net_on_thin_king: 1
+    PT43: 1
+    P08: 1
+    P10: 2
+    P94: 1
+    I05: 1
+  endgame|queenside-center|queens_off|up:
+    I01: 3
+    I08: 3
+  endgame|queenside-center|queens_off|level:
+    I01: 4
+    I08: 6
+    P04: 2
+    P51: 1
+    P62: 1
+    E12: 1
+    P70: 1
+    P123: 1
+    E13: 2
+    P124: 1
+  endgame|center-center|queens_off|level:
+    P04: 1
+    P68: 1
+    PT45: 1
+    P98: 1
+    P34: 1
+    P38: 1
+    P70: 1
+    P125: 2
+    P124: 1
+  endgame|center-kingside|queens_off|down:
+    P07: 1
+    I02: 1
+  opening|kingside-kingside|queens_on|level:
+    OP02: 1
+    I08: 1
+    P77: 1
+  endgame|kingside-kingside|queens_on|level:
+    I08: 1
+    I01: 1
+    PT16: 1
+  endgame|kingside-kingside|queens_off|up:
+    I01: 1
+    I08: 1
+    P51: 1
+    PT02: 1
+    rook_endgame_grab_with_tempo: 2
+    P91: 1
+    guard_queen_before_trade_offer: 1
+    P41: 1
+    P93: 1
+  endgame|kingside-center|queens_off|down:
+    PT41: 2
+  middlegame|center-center|queens_on|down:
+    P78: 2
+    P79: 1
+  endgame|center-queenside|queens_off|down:
+    E12: 1
+  middlegame|queenside-kingside|queens_on|level:
+    I01: 4
+    I08: 3
+    O01: 2
+    P01: 2
+  opening|queenside-center|queens_on|level:
+    I08: 1
+  middlegame|queenside-center|queens_on|level:
+    P82: 1
+    P83: 1
+    PT42: 1
+    P85: 1
+    PT58: 2
+  middlegame|kingside-center|queens_on|up:
+    I01: 3
+    O03: 1
+    I08: 1
+    P83: 1
+    P81: 1
+  endgame|kingside-center|queens_off|up:
+    I08: 1
+    P41: 1
+    P10: 1
+    P08: 1
+  middlegame|kingside-center|queens_on|down:
+    I08: 1
+    I01: 2
+    PT03: 1
+  opening|center-kingside|queens_on|up:
+    PT55: 1
+  middlegame|center-center|queens_on|up:
+    I08: 1
+    PT02: 1
+    I01: 1
+  endgame|queenside-kingside|queens_off|level:
+    E13: 3
+  middlegame|queenside-center|queens_on|up:
+    PT58: 1
+  endgame|queenside-queenside|queens_off|level:
+    I01: 1
+    P51: 1
+    I08: 1
+    PT61: 1

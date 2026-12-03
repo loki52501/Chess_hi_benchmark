@@ -3,6 +3,8 @@ import match, phase as phases   # Stockfish path and games folder; the phase of 
 
 REVIEW_DEPTH = 18     # how deep full-strength Stockfish checks every position
 REVIEW_THREADS = 2    # CPU threads for the review engine
+TEACH_PLIES = 8       # plies of the line shown after a move (the punishment) and of each top-3 line
+TEACH_TOP = 3         # engine moves kept for Claude's Mistakes and Blunders (what it should have considered)
 MATE_CP = 10000       # a forced mate counts as +-10000 centipawns
 CLASSES = ["Book", "Great", "Best", "Excellent", "Good", "Inaccuracy", "Mistake", "Miss", "Blunder"]
 GOOD_OR_BETTER = {"Book", "Great", "Best", "Excellent", "Good"}
@@ -31,6 +33,13 @@ def win_pct(cp):   # chance of winning (0-100) for the side whose eval this is
 
 def move_accuracy(loss):   # 100 = perfect move, 0 = threw the game away
     return max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * loss) - 3.1669))
+
+def experiment_phase(headers):
+    """The experiment phase of a game from its PGN headers: "ladder" for every rating-ladder game (it has a StockfishElo),
+    else the phase number (older games without one: 2 if the safety check was on, else 1)."""
+    if headers.get("StockfishElo") or headers.get("Phase") == "ladder":
+        return "ladder"
+    return int(headers.get("Phase") or (2 if headers.get("SafetyCheck") == "on" else 1))
 
 phase = phases.phase   # shared with play
 
@@ -71,6 +80,14 @@ def label(row):   # "Best", or "Mistake, -12.4%, best was Kd5" for anything wors
 def pv_san(board, pv, plies=5):
     return board.copy().variation_san(pv[:plies]) if pv else ""
 
+def top_lines(engine, board, n=TEACH_TOP):
+    """[{san, win, line}]: the engine's best n moves with win% for the side to move and their lines."""
+    if board.is_game_over():
+        return []
+    infos = engine.analyse(board, chess.engine.Limit(depth=REVIEW_DEPTH), multipv=n)
+    return [dict(san=board.san(i["pv"][0]), win=round(win_pct(i["score"].pov(board.turn).score(mate_score=MATE_CP)), 2),
+                 line=board.variation_san(i["pv"][:TEACH_PLIES])) for i in infos if i.get("pv")]
+
 def players(game):   # {chess.WHITE: "Claude", chess.BLACK: "Stockfish"} from the PGN headers
     return {color: "Claude" if game.headers.get(side, "").startswith("Claude") else "Stockfish"
             for color, side in ((chess.WHITE, "White"), (chess.BLACK, "Black"))}
@@ -95,6 +112,7 @@ def review_pgn(game, engine, claude_moves=None):
         recapture = capture and move.to_square == captured_on
         captured_on = move.to_square if capture else None
         sans.append(san)
+        before = board.copy(stack=False)
         board.push(move)
         lines = evaluate(engine, board)
         cp_after = -lines[0][0]                      # back to the mover's side
@@ -108,8 +126,58 @@ def review_pgn(game, engine, claude_moves=None):
                    cp_before=cp_best, cp_after=cp_after, win_before=round(win_before, 2),
                    win_after=round(win_after, 2), loss=round(loss, 2), cls=cls, phase=ph,
                    multipv_gap=round(win_before - win_second, 2) if second else None)   # how much worse the 2nd-best move was
+        row["line_after"] = before.variation_san([move] + list(lines[0][1])[:TEACH_PLIES - 1])   # what followed: the punishment
+        if row["player"] == "Claude" and cls in ("Mistake", "Blunder"):
+            row["top3"] = top_lines(engine, before)
         if row["player"] == "Claude":
             recorded = claude_moves.get(ply, {})
+            first = recorded.get("first_move")
+            if recorded.get("safety_changed") and first and first != san:   # the safety check changed the move: was that better?
+                try:
+                    alt = before.copy()
+                    alt.push_san(first)
+                    row.update(first_move=first, first_move_win=round(win_pct(-evaluate(engine, alt)[0][0]), 2))
+                    row["safety_better"] = row["win_after"] > row["first_move_win"]
+                except ValueError:
+                    pass
+            before_veto = recorded.get("veto_first")
+            if recorded.get("veto_changed") and before_veto and before_veto != san:   # the veto changed the move: was that better?
+                try:
+                    alt = before.copy()
+                    alt.push_san(before_veto)
+                    row.update(veto_first=before_veto, veto_first_win=round(win_pct(-evaluate(engine, alt)[0][0]), 2))
+                    row["veto_better"] = row["win_after"] > row["veto_first_win"]
+                except ValueError:
+                    pass
+            before_proof = recorded.get("proof_first")
+            if recorded.get("proof_changed") and before_proof and before_proof != san:   # the move proof changed the move: was that better, and by how much?
+                try:
+                    alt = before.copy()
+                    alt.push_san(before_proof)
+                    row.update(proof_first=before_proof, proof_first_win=round(win_pct(-evaluate(engine, alt)[0][0]), 2))
+                    row["proof_better"] = row["win_after"] > row["proof_first_win"]
+                    row["proof_gain"] = round(row["win_after"] - row["proof_first_win"], 2)
+                except ValueError:
+                    pass
+            if recorded.get("twice_how"):   # asked twice: the first answer (what Claude would have played) and the second, rated when they are not the move played
+                row.update(twice_first=recorded.get("twice_first"), twice_second=recorded.get("twice_second"), twice_how=recorded.get("twice_how"), twice_final=recorded.get("twice_final"))
+                for name in ("first", "second"):
+                    other = recorded.get("twice_" + name)
+                    if not other or other == san:
+                        continue
+                    try:
+                        alt = before.copy()
+                        alt.push_san(other)
+                        cp_other = -evaluate(engine, alt)[0][0]
+                    except ValueError:
+                        continue
+                    win_other = win_pct(cp_other)
+                    row[f"twice_{name}_win"] = round(win_other, 2)
+                    if name == "first":
+                        loss_first = 0.0 if other == best_san else max(0.0, win_before - win_other)
+                        row["twice_first_loss"] = round(loss_first, 2)
+                        row["twice_first_cls"] = classify(loss_first, other == best_san, cp_best, cp_other, win_before, win_second, False, False)
+                        row["twice_gain"] = round(row["win_after"] - win_other, 2)   # the move played against the first answer
             row.update({k: recorded.get(k, [] if k in ("retrieved", "cited") else None) for k in CLAUDE_FIELDS})
         rows.append(row)
     return rows
@@ -178,7 +246,9 @@ def summarize(rows, game):
                            counts={c: sum(r["cls"] == c for r in mine) for c in CLASSES})
         sides[side]["segments"] = segments(mine, acc)
     return dict(white=game.headers.get("White"), black=game.headers.get("Black"), result=game.headers.get("Result"),
-                depth=REVIEW_DEPTH, sides=sides, calibration=calibration(rows), turning_point=turning_point(rows),
+                memory=game.headers.get("Memory", "on"), safety_check=game.headers.get("SafetyCheck", "off"),
+                phase=experiment_phase(game.headers),
+                stockfish_elo=int(game.headers["StockfishElo"]) if game.headers.get("StockfishElo") else None, depth=REVIEW_DEPTH, sides=sides, calibration=calibration(rows), turning_point=turning_point(rows),
                 opponent_mistakes=opponent_mistakes(rows), transitions=phases.transitions(game))
 
 def segment_name(row):   # "1-10", "11-20", ... by full move number
@@ -203,6 +273,17 @@ def turning_point(rows):
     return dict(ply=last["ply"], move_number=(last["ply"] + 1) // 2, san=last["san"], best_san=last["best_san"],
                 fen=last["fen_before"], win_before=last["win_before"], win_after=last["win_after"], phase=last["phase"],
                 cls=last["cls"])
+
+def worst_mistake(rows):
+    """Claude's worst Mistake or Blunder of the game (most win% lost), in the turning point's form - what is drilled
+    after a game that was not lost, or that has no turning point. None if the game has neither."""
+    bad = [r for r in rows if r["player"] == "Claude" and r["cls"] in ("Mistake", "Blunder")]
+    if not bad:
+        return None
+    worst = max(bad, key=lambda r: (r["loss"], -r["ply"]))
+    return dict(ply=worst["ply"], move_number=(worst["ply"] + 1) // 2, san=worst["san"], best_san=worst["best_san"],
+                fen=worst["fen_before"], win_before=worst["win_before"], win_after=worst["win_after"], phase=worst["phase"],
+                cls=worst["cls"])
 
 def opponent_mistakes(rows):
     """Every Stockfish Inaccuracy/Mistake/Blunder/Miss and whether Claude's next move punished it (Best or Great) or missed it."""
@@ -244,15 +325,37 @@ def missed_slides(mine):
                            best_pv_start=part[0]["best_pv_san"]))
     return slides
 
+SIGN_SHARE, SIGN_PAIRS = 0.75, 4   # eval_sign: the share of the clear pairs that must agree, and the fewest clear pairs to judge
+
+def eval_sign(pairs, black):
+    """Whose side Claude's own evaluations in a game are from. The answer format did not say (games before the format
+    named the side), and in some games as Black Claude gave them from White's side. pairs: [(own eval, the review's
+    value from Claude's side)]. Judged only for a game as Black, on the clear pairs (review at 1.0 or more either way,
+    own eval at 0.5 or more either way): +1 = Claude's side (also with fewer than SIGN_PAIRS clear pairs), -1 = the
+    other side (the caller turns the sign), 0 = mixed (the game's evaluations are left out)."""
+    clear = [(a, b) for a, b in pairs if abs(b) >= 1.0 and abs(a) >= 0.5]
+    if not black or len(clear) < SIGN_PAIRS:
+        return 1
+    same = sum((a > 0) == (b > 0) for a, b in clear)
+    return 1 if same >= SIGN_SHARE * len(clear) else -1 if len(clear) - same >= SIGN_SHARE * len(clear) else 0
+
+SIGN_NAMES = {1: "own side", -1: "flipped", 0: "mixed"}
+
 def calibration(rows):
-    """How well Claude's own EVAL matched the engine (after its move, in pawns, both clipped to +-5)."""
+    """How well Claude's own EVAL matched the engine (after its move, in pawns, both clipped to +-5). eval_sign says
+    how the evaluations were read: 'own side', 'flipped' (given from the other side: the sign is turned before the
+    comparison) or 'mixed' (no numbers for this game)."""
     mine = [r for r in rows if r["player"] == "Claude"]
     pairs = [(r["self_eval"], max(-5.0, min(5.0, r["cp_after"] / 100))) for r in mine if r.get("self_eval") is not None]
     if not pairs:
         return dict(moves_with_eval=0, mae=None, correlation=None, missed_slides=missed_slides(mine))
+    sign = eval_sign(pairs, black=mine[0]["ply"] % 2 == 0)
+    if sign == 0:
+        return dict(moves_with_eval=len(pairs), mae=None, correlation=None, eval_sign=SIGN_NAMES[sign], missed_slides=missed_slides(mine))
+    pairs = [(sign * a, b) for a, b in pairs]
     own, engine = zip(*pairs)
     return dict(moves_with_eval=len(pairs), mae=round(sum(abs(a - b) for a, b in pairs) / len(pairs), 2),
-                correlation=correlation(own, engine), missed_slides=missed_slides(mine))
+                correlation=correlation(own, engine), eval_sign=SIGN_NAMES[sign], missed_slides=missed_slides(mine))
 
 def print_table(summary):
     w, b = summary["sides"]["white"], summary["sides"]["black"]

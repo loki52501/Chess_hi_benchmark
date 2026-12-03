@@ -104,8 +104,48 @@ def knight_fork(board, attacker):   # can a knight of attacker jump to a square 
                 return True
     return False
 
-def pinned(board, color):
-    return any(board.is_pinned(color, sq) for sq, p in board.piece_map().items() if p.color == color and p.piece_type != chess.KING)
+def pinned(board, color):   # a piece pinned to the king, or a piece that shields its own queen from an enemy line piece
+    return (any(board.is_pinned(color, sq) for sq, p in board.piece_map().items() if p.color == color and p.piece_type != chess.KING)
+            or bool(shields_queen(board, color)))
+
+def shields_queen(board, color):
+    """color's pieces (not pawns) that stand alone on a line between an enemy bishop, rook or queen and color's own queen:
+    a relative pin. An enemy queen only counts when color's queen has no defender (otherwise it is just a trade offer)."""
+    found = set()
+    for q in board.pieces(chess.QUEEN, color):
+        for kind in (chess.BISHOP, chess.ROOK, chess.QUEEN):
+            if kind == chess.QUEEN and board.is_attacked_by(color, q):
+                continue
+            for a in board.pieces(kind, not color):
+                straight = chess.square_file(a) == chess.square_file(q) or chess.square_rank(a) == chess.square_rank(q)
+                if not chess.ray(a, q) or (kind == chess.BISHOP and straight) or (kind == chess.ROOK and not straight):
+                    continue
+                between = [sq for sq in chess.SquareSet(chess.between(a, q)) if board.piece_at(sq)]
+                if len(between) == 1 and board.color_at(between[0]) == color and board.piece_type_at(between[0]) not in (chess.PAWN, chess.KING):
+                    found.add(between[0])
+    return found
+
+def pawn_can_hit(board, color):
+    """color's pieces with no defender that an enemy pawn can attack with one pawn step: loose pieces, a tempo away from
+    being hit by the cheapest attacker."""
+    them, step = not color, (-8 if color == chess.WHITE else 8)   # enemy pawns move toward color's side
+    start = 6 if them == chess.BLACK else 1
+    found = set()
+    for pawn in board.pieces(chess.PAWN, them):
+        stops = []
+        one = pawn + step
+        if 0 <= one < 64 and board.piece_at(one) is None:
+            stops.append(one)
+            two = one + step
+            if chess.square_rank(pawn) == start and 0 <= two < 64 and board.piece_at(two) is None:
+                stops.append(two)
+        for to in stops:
+            for d in (-1, 1):
+                f = chess.square_file(to) + d
+                target = to + step + d
+                if 0 <= f < 8 and 0 <= target < 64 and target in undefended(board, color):
+                    found.add(target)
+    return found
 
 def back_rank_weak(board, color):   # king on its first rank, boxed in by its own pawns, enemy heavy pieces on board
     k = board.king(color)
@@ -179,10 +219,10 @@ TAGS = {   # tag -> what it means; every tag in memory.yaml's index must be one 
     "open_file_to_my_king": "a file at my king has no enemy pawn", "open_file_to_enemy_king": "a file at the enemy king has no pawn of mine",
     "pawn_storm_toward_my_king": "2+ enemy pawns advanced on my king's wing",
     "pawn_storm_toward_enemy_king": "2+ of my pawns advanced on the enemy king's wing",
-    "piece_undefended": "one of my pieces is attacked and undefended", "enemy_piece_undefended": "an enemy piece is attacked and undefended",
+    "piece_undefended": "one of my pieces is attacked and undefended, or undefended with an enemy pawn able to attack it in one step", "enemy_piece_undefended": "an enemy piece is attacked and undefended",
     "knight_forkable_majors": "an enemy knight can fork two of my king, queen and rooks",
     "my_knight_fork_chance": "my knight can fork two of the enemy king, queen and rooks",
-    "my_piece_pinned": "one of my pieces is pinned", "enemy_piece_pinned": "an enemy piece is pinned",
+    "my_piece_pinned": "one of my pieces is pinned to my king or queen", "enemy_piece_pinned": "an enemy piece is pinned to its king or queen",
     "back_rank_weak": "my king is boxed in on its first rank", "enemy_back_rank_weak": "the enemy king is boxed in on its first rank",
     "my_overloaded_defender": "one of my pieces defends two attacked pieces alone",
     "enemy_overloaded_defender": "an enemy piece defends two attacked pieces alone",
@@ -218,7 +258,7 @@ def tags(board, me):
     if file_near_king_without_enemy_pawn(board, them): found.add("open_file_to_enemy_king")
     if pawn_storm(board, me) >= 2: found.add("pawn_storm_toward_my_king")
     if pawn_storm(board, them) >= 2: found.add("pawn_storm_toward_enemy_king")
-    if hanging(board, me): found.add("piece_undefended")
+    if hanging(board, me) or pawn_can_hit(board, me): found.add("piece_undefended")
     if hanging(board, them): found.add("enemy_piece_undefended")
     if knight_fork(board, them): found.add("knight_forkable_majors")
     if knight_fork(board, me): found.add("my_knight_fork_chance")
@@ -272,8 +312,12 @@ def signature(board, me=None):
     ph, reason = phases.phase_and_reason(board)
     return dict(phase=ph, phase_reason=reason, material_signature=material_signature(board, me),
                 castling=dict(mine=castled_side(board, me), theirs=castled_side(board, not me)),
-                tags=tags(board, me), imbalance_hints=imbalance_hints(board, me),
-                move_prefix=san_moves(board))
+                tags=(found := tags(board, me)), imbalance_hints=imbalance_hints(board, me), fen=board.fen(),
+                move_prefix=san_moves(board), predicates=sorted(triggers().facts(board, me, found)))
+
+def triggers():   # triggers.py imports this module: fetched when first needed
+    import triggers
+    return triggers
 
 def san_moves(board):   # the game so far in SAN, both sides: ["e4", "e5", "Nf3", ...]
     b, sans = board.root(), []
