@@ -9,6 +9,76 @@ lessons from game to game make Claude win more?**
 - How a move is made in detail: [`PIPELINE.md`](PIPELINE.md); retrieval research: [`RETRIEVAL.md`](RETRIEVAL.md)
 - Visual reports: [`reports/memory_vs_control.html`](reports/memory_vs_control.html), [`reports/series_report.html`](reports/series_report.html)
 
+## System design
+
+One game is a loop of single `claude -p` calls against Stockfish. Between games, Stockfish reviews the game and
+Claude rewrites its own memory, which the next game reads. The engine is used only as the opponent and after
+the game; Claude never sees engine output while it plays.
+
+```mermaid
+flowchart TB
+    subgraph PEOPLE["Who decides"]
+        U["User"]
+        MON["Monitoring session<br/>reads results, proposes, relays the user's decisions"]
+        ORC["Orchestrator session<br/>runs the series, changes code, tests, restarts"]
+        U -->|types instructions| MON
+        MON -->|relayed brief| ORC
+        ORC -->|diffs, results, questions| MON
+    end
+
+    subgraph SERIES["series.py: the loop over games"]
+        CK[("games/series_checkpoint.json<br/>level, colour, memory or control, result")]
+        LAD["Rating ladder<br/>+100 Elo after a win"]
+    end
+
+    subgraph PLAY["Play: one move at a time (match.py, gameboard.py)"]
+        F["features.py<br/>board facts by python-chess:<br/>phase, material, about 43 tags"]
+        R["retrieval.py + triggers.py<br/>filter, score, pack lessons<br/>into the phase budget"]
+        P["gameboard.py<br/>prompt: board, legal moves, game state,<br/>code checks, lessons, answer format"]
+        C["claude -p<br/>one call, no tools, no engine"]
+        G["guard.py veto + proof.py (D1)<br/>may send the move back once<br/>with a fact named"]
+        SF["Stockfish<br/>opponent at the ladder's Elo, 1 s per move"]
+        F --> R --> P --> C --> G
+        G -->|Claude's move| SF
+        SF -->|reply| F
+    end
+
+    subgraph LEARN["After the game: learning (the RSI loop)"]
+        RV["review.py<br/>Stockfish rates every move,<br/>finds the turning point"]
+        PM["learn.py postmortem<br/>Claude writes or edits lessons"]
+        DR["drills.py + puzzle.py<br/>puzzle from the turning point,<br/>judge checks the reason"]
+        TR["transfer.py<br/>test on new positions,<br/>retests 3 and 10 games later"]
+        AS["assess.py + tuning.py<br/>assessor adjusts knowledge and tuning"]
+        MT["Every 5 games: refactor.py, benchmark.py<br/>reshape the class tree, retune retrieval"]
+        RV --> PM --> DR --> TR --> AS
+        AS --> MT
+    end
+
+    MEM[("knowledge/memory.yaml<br/>lessons, examples, trigger rules,<br/>refuted moves")]
+    LOGS[("games/<br/>PGN, moves_i.jsonl, lessons_i,<br/>review_i.json")]
+
+    ORC -->|start, stop, resume| SERIES
+    SERIES -->|next game: level, colour,<br/>memory on or off| PLAY
+    PLAY -->|finished game| LOGS
+    LOGS --> RV
+    MEM -->|read at every move<br/>off in control games| R
+    MEM -->|refuted moves| G
+    PM -->|new and edited entries| MEM
+    AS -->|fixes| MEM
+    MT -->|structure, weights| MEM
+    RV -->|result| LAD
+    LAD --> CK
+    LOGS -->|metrics.py: memory against control| MON
+```
+
+- **Play** is engine-free on Claude's side: `features.py`, `triggers.py`, `guard.py` and `proof.py` use only
+  python-chess, and code supplies facts, never advice.
+- **Memory** is the only link between games and between calls, because every `claude -p` call starts fresh.
+- **Control games** (every 5th) run the same play loop with memory off, which is what the headline comparison
+  measures.
+- **People:** the user's instructions reach the code through the two sessions at the top;
+  [`HUMAN_DECISIONS.md`](HUMAN_DECISIONS.md) lists each one and how it travelled.
+
 ## Headline results (games 1–51)
 
 | | Memory + RSI | Control (memory off) |
